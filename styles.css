@@ -1,27 +1,30 @@
 :root{
-  --bg:#f5f5f9; --card:#ffffff; --card-2:#fafafd; --ink:#181922; --muted:#6a6d7c; --line:#e5e5ee; --line-2:#d6d6e2;
-  --accent:#5b4cf5; --accent-ink:#fff; --accent-soft:#ecebff; --danger:#d93a3a; --warn:#d9731c;
-  --s-notcalled:#9aa0b0; --s-noanswer:#c9a227; --s-callback:#e07b26; --s-interested:#2b8ae2;
-  --s-demo:#5b4cf5; --s-demodone:#8e44c9; --s-won:#1d9a5b; --s-lost:#8b8fa3;
-  --p-hot-bg:#ffe3e3; --p-hot:#b42318; --p-plans-bg:#fff1d6; --p-plans:#8a5a00;
-  --p-fit-bg:#e3f1ff; --p-fit:#1756a0; --p-other-bg:#efeff5; --p-other:#4b4e5c;
-  --script-bg:#f4f3ff;
-  --radius:12px; --shadow:0 1px 2px rgba(20,20,40,.06),0 4px 16px rgba(20,20,40,.05);
+  --bg:#f6f4fb; --card:#ffffff; --card-2:#faf8fe; --ink:#1b1530; --muted:#6b6580; --line:#e8e3f2; --line-2:#d5cde6;
+  --accent:#6236c4; --accent-ink:#ffffff; --accent-soft:#efe9fc; --orange:#f2552f; --orange-soft:#fde9e3;
+  --danger:#d6342c; --warn:#e0661e;
+  --s-notcalled:#9a94ad; --s-noanswer:#c99a12; --s-callback:#ec7a2c; --s-interested:#2f86de;
+  --s-demo:#6236c4; --s-demodone:#9b4fd6; --s-won:#169a5c; --s-lost:#8c879c;
+  --p-hot-bg:#fde5e1; --p-hot:#b8321b; --p-plans-bg:#fdf0d8; --p-plans:#8a5a00;
+  --p-fit-bg:#e5effd; --p-fit:#1d58a8; --p-other-bg:#f0edf6; --p-other:#4f4964;
+  --script-bg:#f3eefd;
+  --radius:14px; --shadow:0 1px 2px rgba(40,20,90,.05),0 6px 20px rgba(40,20,90,.05);
+  --font:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   color-scheme: light;
 }
 [data-theme=dark]{
-  --bg:#0f1016; --card:#181a23; --card-2:#1d1f2a; --ink:#e9e9f1; --muted:#9a9db0; --line:#2a2c39; --line-2:#3a3d4e;
-  --accent:#8a7dff; --accent-ink:#0f1016; --accent-soft:#2a2650; --danger:#ff6b6b; --warn:#ffa24c;
-  --s-notcalled:#6f7487; --s-noanswer:#d4b13a; --s-callback:#f08c3a; --s-interested:#4aa3f0;
-  --s-demo:#8a7dff; --s-demodone:#b673e6; --s-won:#35c27f; --s-lost:#5a5e70;
-  --p-hot-bg:#3d1c1f; --p-hot:#ff8f86; --p-plans-bg:#3a2e14; --p-plans:#f5c56b;
-  --p-fit-bg:#16304d; --p-fit:#8cc4ff; --p-other-bg:#2a2c39; --p-other:#c3c6d4;
-  --script-bg:#1f1d36;
-  --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 16px rgba(0,0,0,.25);
+  --bg:#100c1b; --card:#191427; --card-2:#201a31; --ink:#efeaf9; --muted:#a59eba; --line:#2c2541; --line-2:#3d3457;
+  --accent:#9d80ff; --accent-ink:#130e22; --accent-soft:#2b2250; --orange:#ff6b47; --orange-soft:#3a1d18;
+  --danger:#ff6b63; --warn:#ffa052;
+  --s-notcalled:#6e6884; --s-noanswer:#d9b13a; --s-callback:#f6904a; --s-interested:#53a6f3;
+  --s-demo:#9d80ff; --s-demodone:#c084f0; --s-won:#36c682; --s-lost:#5d5873;
+  --p-hot-bg:#3d1b19; --p-hot:#ff9a86; --p-plans-bg:#3a2d12; --p-plans:#f5c56b;
+  --p-fit-bg:#172c4a; --p-fit:#90c3ff; --p-other-bg:#2a2340; --p-other:#cbc4de;
+  --script-bg:#221b3d;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.25);
   color-scheme: dark;
 }
 *{box-sizing:border-box}
-body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);transition:background .2s,color .2s}
+body{margin:0;font:15px/1.5 var(--font);-webkit-font-smoothing:antialiased;background:var(--bg);color:var(--ink);transition:background .2s,color .2s}
 .hidden{display:none!important}
 h2{margin:0;font-size:20px} h3{margin:0;font-size:14px}
 .muted{color:var(--muted)} .small{font-size:12px}
@@ -293,3 +296,106 @@ fieldset .full{grid-column:1/-1}
 .mini li .when{font-size:12px;font-weight:700;white-space:nowrap}
 .mini li.empty-row{cursor:default;color:var(--muted);font-size:12px}
 @media (max-width:900px){ .strip{grid-template-columns:1fr} }
+
+
+/* ===== refinement pass: type, brand, phone ===== */
+h2{font-size:22px;font-weight:700;letter-spacing:-.01em} h3{font-size:15px;font-weight:700}
+.small{font-size:13px}
+.btn{border-radius:10px;padding:9px 16px;font-weight:600}
+.btn.primary{box-shadow:0 2px 8px rgba(98,54,196,.25)}
+input,select,textarea{border-radius:10px;padding:9px 12px;font-size:15px}
+label{font-size:13px}
+.brand{gap:10px;font-size:17px}
+.logo{width:32px;height:32px;border-radius:8px;display:block;background:none}
+.brand-name{font-weight:800;letter-spacing:-.01em}
+.brand-name b{font-weight:500;color:var(--muted)}
+.login-card .logo{width:40px;height:40px}
+.live{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--muted);margin-left:4px}
+.live i{width:8px;height:8px;border-radius:50%;background:var(--line-2)}
+.live.on i{background:var(--s-won);box-shadow:0 0 0 3px color-mix(in srgb,var(--s-won) 25%,transparent);animation:pulse 2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px transparent}}
+.topbar{padding:10px 24px;border-bottom:1px solid var(--line);backdrop-filter:saturate(1.2)}
+.topbar::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:linear-gradient(90deg,var(--accent) 0 70%,var(--orange) 70% 100%);opacity:.9}
+.menu{display:flex;align-items:center;gap:8px}
+.menu-btn{display:none}
+main{padding:22px 24px;gap:18px}
+.kpi{border-radius:12px;padding:10px 14px}
+.kpi .v{font-size:22px;font-weight:800;letter-spacing:-.01em}
+.kpi .l{font-size:13px}
+.kpi.alert .v{color:var(--orange)}
+.mini{border-radius:var(--radius);padding:12px 14px;box-shadow:var(--shadow);border:1px solid transparent}
+.mini-head h3{font-size:14px}
+.mini li{font-size:14px;padding:8px 4px}
+.mini li .nm span{font-size:13px}
+.mini li .when{font-size:13px}
+th{font-size:12px}
+td{padding:12px 14px;font-size:14.5px}
+td .sub,.touch span{font-size:13px}
+.touch b{font-size:14px}
+.chip{font-size:12px;padding:3px 9px}
+.card h4{font-size:16px}
+.card .line,.card .foot,.card .co{font-size:13px}
+.filters select{font-size:14px}
+.filter-more{display:contents}
+.filter-toggle{display:none}
+.seg button{font-size:14px}
+.drawer{width:min(760px,100%)}
+.drawer-head h2{font-size:22px}
+.tabs button{font-size:14px}
+.fact .k,.block .k{font-size:12px}
+.fact .v,.block,.script .part,.timeline,.tl-body,.checklist .ci{font-size:14.5px}
+.sec > h3{font-size:12.5px}
+.stat .n{font-size:24px}
+.stat .k{font-size:12px}
+.toast{font-size:14px;border-radius:12px}
+.day li{font-size:14px}
+
+/* phones */
+@media (max-width:760px){
+  body{font-size:15.5px}
+  .topbar{padding:10px 14px;flex-wrap:nowrap}
+  .brand-name b,.live{font-size:0}
+  .live i{width:9px;height:9px}
+  .btn-add-lbl{display:none}
+  #btn-add .lbl{display:none}
+  #btn-add{padding:9px 14px;font-size:18px;line-height:1}
+  .menu-btn{display:inline-flex;font-size:18px}
+  .menu{display:none;position:absolute;right:12px;top:58px;flex-direction:column;align-items:stretch;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:12px;min-width:230px;z-index:30}
+  .menu.open{display:flex}
+  .menu .who{display:flex;flex-direction:column;align-items:flex-start;margin:0 0 6px;font-size:13px}
+  main{padding:14px 12px 80px;gap:14px}
+  .kpis{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:8px;padding-bottom:2px;scrollbar-width:none}
+  .kpis::-webkit-scrollbar{display:none}
+  .kpi{flex:0 0 auto;min-width:118px;scroll-snap-align:start}
+  .strip{grid-template-columns:1fr}
+  .filters{gap:8px}
+  .filters input[type=search]{flex:1 1 auto;min-width:0}
+  .filter-toggle{display:inline-flex}
+  .filter-more{display:none}
+  .filter-more.open{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+  .filter-more select{width:100%}
+  .seg{width:100%}.seg button{flex:1}
+  #f-clear,#count{font-size:13px}
+  .cards{grid-template-columns:1fr}
+  .drawer{width:100%}
+  .drawer-head{padding:14px 16px}
+  .d-body{padding:4px 16px 24px}
+  .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tabs button{flex:0 0 auto}
+  .log-grid{grid-template-columns:1fr}
+  .log-grid .wide{grid-column:auto!important}
+  .demo-add > *{flex:1 1 100%!important;width:100%!important}
+  .drawer-foot{padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+  .modal{padding:0;place-items:end stretch}
+  .modal-card{border-radius:18px 18px 0 0;max-height:90vh}
+  .row{flex-wrap:wrap}
+}
+@media (max-width:760px){
+  .topbar .brand{flex-wrap:nowrap;min-width:0;gap:8px}
+  .brand-name{white-space:nowrap;font-size:17px}
+  #demo-tag{display:none!important}
+  .top-actions{flex-wrap:nowrap;gap:6px}
+  .top-actions .btn.icon,#btn-add{padding:8px 12px}
+  .logo{width:30px;height:30px}
+}

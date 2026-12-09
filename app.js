@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=7';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=8';
 
 /* ================= constants ================= */
 const STAGES = [
@@ -208,7 +208,10 @@ function demoApi() {
 }
 
 async function supaApi() {
-  const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+  // The login library ships with the site (vendor/supabase.js), so no third-party CDN is needed.
+  if (!window.supabase) await new Promise((res) => { if (document.readyState === 'complete') res(); else addEventListener('load', res, { once: true }); });
+  if (!window.supabase?.createClient) throw new Error('login library did not load');
+  const { createClient } = window.supabase;
   // "Keep me logged in": the session lives in localStorage (survives closing the browser) or sessionStorage (ends with the tab).
   const remember = () => { try { return localStorage.getItem('atl-remember') !== '0'; } catch (e) { return true; } };
   const safe = (fn) => { try { return fn(); } catch (e) { return null; } };
@@ -250,6 +253,14 @@ async function supaApi() {
     async listAccess() { return ok(await sb.from('approved_emails').select('email,role').order('email')); },
     async upsertAccess(email, role) { ok(await sb.from('approved_emails').upsert({ email, role, added_by: state.me.email })); },
     async removeAccess(email) { ok(await sb.from('approved_emails').delete().eq('email', email)); },
+    subscribe(onChange, onStatus) {
+      const ch = sb.channel('atlenza-live');
+      for (const table of ['leads', 'interactions', 'demo_items', 'approved_emails']) {
+        ch.on('postgres_changes', { event: '*', schema: 'public', table }, (p) => onChange(table, p));
+      }
+      ch.subscribe((status) => onStatus(status === 'SUBSCRIBED'));
+      return () => sb.removeChannel(ch);
+    },
   };
 }
 
@@ -266,7 +277,7 @@ const leadById = (id) => state.leads.find((l) => l.id === id);
 async function boot() {
   if (DEMO) { api = demoApi(); $('#demo-tag').classList.remove('hidden'); return enterApp(await api.me()); }
   if (!configured) return show('#setup');
-  try { api = await supaApi(); } catch (e) { show('#setup'); toast('Could not load the login library. Check your connection.'); return; }
+  try { api = await supaApi(); } catch (e) { return fail('the login part of the page did not load. Check your internet connection, or turn off ad blockers for this site'); }
   // Run outside the auth callback: calling Supabase inside it can deadlock.
   api.sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' && !state.me) setTimeout(route, 0); });
   route();
@@ -332,6 +343,56 @@ async function enterApp(me) {
   if (innerWidth < 760) setView('cards');
   if (location.hash.includes('access_token')) history.replaceState(null, '', location.pathname + location.search);
   await reload();
+  startLive();
+}
+
+/* ================= live updates ================= */
+let liveTimer = null, pendingRepaint = false;
+function startLive() {
+  const dot = $('#live');
+  if (!api.subscribe) { dot.classList.add('on'); dot.title = 'Sample data'; return; }
+  api.subscribe((table, p) => {
+    if (table === 'approved_emails') {
+      const email = (p.new && p.new.email) || (p.old && p.old.email);
+      if (email === state.me.email || !email) { recheckMe(); }
+    }
+    clearTimeout(liveTimer); liveTimer = setTimeout(liveRefresh, 500);
+  }, (ok) => { dot.classList.toggle('on', ok); dot.title = ok ? 'Live: changes by your team appear automatically' : 'Reconnecting…'; });
+  // Catch up whenever the tab comes back into view (phones pause background tabs).
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') liveRefresh(); });
+}
+async function recheckMe() {
+  const me = await api.me().catch(() => null);
+  if (!me || !me.approved) { toast('Your access was removed.'); setTimeout(() => api.signOut(), 1500); return; }
+  if (me.role !== state.me.role) {
+    state.me = me; $('#role').textContent = ROLE_LABEL[me.role] || me.role;
+    $('#btn-access').classList.toggle('hidden', !isAdmin()); $('#btn-add').classList.toggle('hidden', !canEdit());
+    toast(`Your access is now ${ROLE_LABEL[me.role]}.`);
+  }
+}
+function userIsTyping() {
+  const d = $('#drawer');
+  if (d.classList.contains('hidden')) return false;
+  if (state.mode === 'edit') return true;
+  const a = document.activeElement;
+  if (a && d.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return true;
+  return [...d.querySelectorAll('#log-form textarea, #log-form input:not([type=datetime-local]), #demo-add input')].some((el) => el.value.trim());
+}
+async function liveRefresh() {
+  if (!state.me) return;
+  const openId = state.editing?.id;
+  try {
+    const [leads, ix, demo, team] = await Promise.all([api.listLeads(), api.listInteractions(), api.listDemoItems().catch(() => state.demo), api.listAccess().catch(() => state.team)]);
+    state.leads = leads; state.interactions = ix; state.demo = demo; state.team = team;
+  } catch (e) { return; }
+  derive(); fillFilterOptions(); render();
+  if (openId && !$('#drawer').classList.contains('hidden')) {
+    const fresh = leadById(openId);
+    if (!fresh) { closeDrawer(); toast('This company was deleted by someone else.'); return; }
+    if (userIsTyping()) { if (!pendingRepaint) toast('Someone else updated this company. You will see it after you save.'); pendingRepaint = true; return; }
+    const scroll = document.querySelector('.d-body').scrollTop;
+    state.editing = fresh; paintDrawer(); document.querySelector('.d-body').scrollTop = scroll; pendingRepaint = false;
+  }
 }
 async function reload() {
   try {
@@ -412,6 +473,7 @@ function barsHtml(items, attr, active, color) {
 const countBy = (key) => { const m = {}; state.leads.forEach((l) => { const k = typeof key === 'function' ? key(l) : l[key]; m[k] = (m[k] || 0) + 1; }); return m; };
 
 function render() {
+  updateFilterCount();
   const L = state.leads, F = state.filter;
   $('#kpis').innerHTML = KPIS.map((k) => `<button class="kpi ${k.alert ? 'alert' : ''} ${F.kpi === k.k ? 'on' : ''}" data-kpi="${k.k}">
       <div class="v">${L.filter(k.f).length}</div><div class="l">${k.l}</div></button>`).join('');
@@ -902,4 +964,11 @@ $('#a-list').addEventListener('change', async (e) => {
 });
 
 $('#btn-logout').onclick = () => api.signOut();
+$('#menu-btn').onclick = (e) => { e.stopPropagation(); $('#menu').classList.toggle('open'); };
+document.addEventListener('click', (e) => { if (!e.target.closest('#menu')) $('#menu').classList.remove('open'); });
+$('#filter-toggle').onclick = () => $('#filter-more').classList.toggle('open');
+function updateFilterCount() {
+  const f = state.filter, n = ['priority', 'status', 'sector', 'state', 'owner', 'kpi'].filter((k) => f[k]).length;
+  $('#filter-count').textContent = n ? `(${n})` : '';
+}
 boot().catch(fail);

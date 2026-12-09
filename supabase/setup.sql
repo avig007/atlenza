@@ -121,3 +121,8 @@ create policy "admin delete notes"  on public.lead_notes for delete to authentic
 insert into public.approved_emails (email, is_admin, added_by)
 values (lower('avijeetgupta02@gmail.com'), true, 'setup')
 on conflict (email) do update set is_admin = true;
+
+-- 6. Keep helper functions out of the public API ----------------------------
+revoke execute on function public.is_admin(), public.is_approved() from public, anon;
+grant execute on function public.is_admin(), public.is_approved() to authenticated;
+revoke execute on function public.only_approved_signup() from public, anon, authenticated;

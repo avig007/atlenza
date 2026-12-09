@@ -133,7 +133,18 @@ function demoApi() {
 
 async function supaApi() {
   const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
-  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, detectSessionInUrl: true } });
+  // "Keep me logged in": session lives in localStorage (survives closing the browser) or sessionStorage (ends with the tab).
+  const remember = () => { try { return localStorage.getItem('atl-remember') !== '0'; } catch (e) { return true; } };
+  const safe = (fn) => { try { return fn(); } catch (e) { return null; } };
+  const storage = {
+    getItem: (k) => safe(() => localStorage.getItem(k)) ?? safe(() => sessionStorage.getItem(k)),
+    setItem: (k, v) => {
+      if (remember()) { safe(() => localStorage.setItem(k, v)); safe(() => sessionStorage.removeItem(k)); }
+      else { safe(() => sessionStorage.setItem(k, v)); safe(() => localStorage.removeItem(k)); }
+    },
+    removeItem: (k) => { safe(() => localStorage.removeItem(k)); safe(() => sessionStorage.removeItem(k)); },
+  };
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage } });
   const ok = ({ data, error }) => { if (error) throw error; return data; };
   return {
     sb,
@@ -192,16 +203,27 @@ function msg(t, cls = '') { const m = $('#login-msg'); m.textContent = t; m.clas
 $('#login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const email = $('#login-email').value.trim().toLowerCase();
+  try { localStorage.setItem('atl-remember', $('#login-remember').checked ? '1' : '0'); localStorage.setItem('atl-email', email); } catch (err) {}
   const btn = e.submitter; btn.disabled = true; msg('Sending…');
   const { error } = await api.sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
   btn.disabled = false;
   if (error) {
-    const blocked = /database error|not approved|signups not allowed/i.test(error.message);
-    return msg(blocked ? "This email doesn't have access. Ask the admin to add you." : error.message, 'err');
+    if (/database error|not approved|signups not allowed/i.test(error.message)) return msg("This email doesn't have access. Ask the admin to add you.", 'err');
+    if (/rate limit|too many|security purposes/i.test(error.message)) {
+      showCode(); return msg('Too many login emails were sent just now. If you already got one, type its code below. Otherwise try again in a little while.', 'err');
+    }
+    return msg(error.message, 'err');
   }
-  $('#login-form').classList.add('hidden'); $('#code-form').classList.remove('hidden');
-  msg(`Login link sent to ${email}.`, 'ok');
+  showCode();
+  msg(`Login email sent to ${email}. You only need to do this once on this device.`, 'ok');
 });
+function showCode() { $('#login-form').classList.add('hidden'); $('#code-form').classList.remove('hidden'); $('#login-code').focus(); }
+$('#have-code').onclick = () => {
+  if (!$('#login-email').reportValidity()) return;
+  try { localStorage.setItem('atl-remember', $('#login-remember').checked ? '1' : '0'); } catch (err) {}
+  showCode(); msg('');
+};
+try { const saved = localStorage.getItem('atl-email'); if (saved) $('#login-email').value = saved; } catch (e) {}
 $('#code-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const { error } = await api.sb.auth.verifyOtp({ email: $('#login-email').value.trim().toLowerCase(), token: $('#login-code').value.trim(), type: 'email' });

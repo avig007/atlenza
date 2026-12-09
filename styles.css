@@ -52,6 +52,8 @@ label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;
 .login-card{background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:32px;width:min(400px,100%);display:flex;flex-direction:column;gap:14px}
 .login-card form{display:flex;flex-direction:column;gap:12px}
 .theme-btn{align-self:center}
+.check-row{flex-direction:row;align-items:center;gap:8px;font-weight:500;color:var(--ink);font-size:13px}
+.check-row input{width:auto}
 .msg{min-height:1em;margin:0;font-size:13px}
 .msg.err{color:var(--danger)} .msg.ok{color:var(--s-won)}
 

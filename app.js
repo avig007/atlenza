@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=4';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=5';
 
 /* ================= constants ================= */
 const STAGES = [
@@ -13,24 +13,30 @@ const STAGES = [
 ];
 const CLOSED = new Set(['Won', 'Not interested']);
 const PRIORITIES = ['HOT: live bids this week', 'Saw plans page', 'Good fit', 'Backup'];
+const SECTORS = ['Civil & roads', 'Consultancy & DPR', 'IT & software', 'Equipment & manufacturing', 'Electrical, telecom & solar',
+  'Supply & trading', 'Manpower & services', 'Mining', 'Media, design & signage', 'Other'];
+const SOURCES = ['Atlenza sign-up', 'Atlenza sign-up (backup list)', 'Referral', 'Inbound call / WhatsApp', 'Event', 'Cold list', 'Other'];
+const CHANNELS = [
+  { k: 'Call', i: '📞' }, { k: 'WhatsApp', i: '💬' }, { k: 'Email', i: '✉️' },
+  { k: 'Demo', i: '🖥️' }, { k: 'Meeting', i: '🤝' }, { k: 'Note', i: '📝' },
+];
 const ROLE_LABEL = { viewer: 'Viewer', editor: 'Editor', admin: 'Admin' };
 
 const FIELDS = [
-  { sec: 'Contact', k: 'name', l: 'Name', req: true },
-  { sec: 'Contact', k: 'company', l: 'Company' },
-  { sec: 'Contact', k: 'priority', l: 'Priority', type: 'priority' },
-  { sec: 'Contact', k: 'location', l: 'Location' },
-  { sec: 'Contact', k: 'phone', l: 'Phone', type: 'tel' },
-  { sec: 'Contact', k: 'email', l: 'Email', type: 'email' },
-  { sec: 'Contact', k: 'signed_up', l: 'Signed up on Atlenza', type: 'date' },
-  { sec: 'Contact', k: 'last_active', l: 'Last active' },
-  { sec: 'Call outcome', k: 'status', l: 'Stage', type: 'stage' },
-  { sec: 'Call outcome', k: 'owner', l: 'Caller' },
-  { sec: 'Call outcome', k: 'call_date', l: 'Call date', type: 'date' },
-  { sec: 'Call outcome', k: 'follow_up_at', l: 'Follow-up', type: 'datetime' },
-  { sec: 'Call outcome', k: 'result', l: 'Result', type: 'area' },
-  { sec: 'Call outcome', k: 'objection', l: 'Objection (their words)', type: 'area' },
-  { sec: 'Call outcome', k: 'next_step', l: 'Next step + time', type: 'area' },
+  { sec: 'Company', k: 'company', l: 'Company / firm' },
+  { sec: 'Company', k: 'name', l: 'Contact person', req: true },
+  { sec: 'Company', k: 'phone', l: 'Phone', type: 'tel' },
+  { sec: 'Company', k: 'email', l: 'Email', type: 'email' },
+  { sec: 'Company', k: 'location', l: 'Location (city, state)' },
+  { sec: 'Company', k: 'sector', l: 'Sector', type: 'list', opts: SECTORS },
+  { sec: 'Company', k: 'source', l: 'How we found them', type: 'list', opts: SOURCES },
+  { sec: 'Company', k: 'signed_up', l: 'Signed up on Atlenza', type: 'date' },
+  { sec: 'Company', k: 'last_active', l: 'Last active on Atlenza' },
+  { sec: 'Tracking', k: 'priority', l: 'Priority', type: 'priority' },
+  { sec: 'Tracking', k: 'owner', l: 'Assigned to', type: 'owner' },
+  { sec: 'Tracking', k: 'status', l: 'Stage', type: 'stage' },
+  { sec: 'Tracking', k: 'follow_up_at', l: 'Follow-up', type: 'datetime' },
+  { sec: 'Tracking', k: 'next_step', l: 'Next step', type: 'area' },
   { sec: 'About them', k: 'what_they_do', l: 'What they do', type: 'area' },
   { sec: 'About them', k: 'activity', l: 'What they did on Atlenza', type: 'area' },
   { sec: 'About them', k: 'tender_to_mention', l: 'Their tender to mention', type: 'area' },
@@ -45,16 +51,20 @@ const CITY_STATE = {
   hyderabad: 'Telangana', bengaluru: 'Karnataka', bangalore: 'Karnataka', chennai: 'Tamil Nadu', coimbatore: 'Tamil Nadu',
   mumbai: 'Maharashtra', pune: 'Maharashtra', dharashiv: 'Maharashtra', jaipur: 'Rajasthan', kochi: 'Kerala', lucknow: 'Uttar Pradesh',
   raipur: 'Chhattisgarh', vijayawada: 'Andhra Pradesh', bhubaneswar: 'Odisha', chandigarh: 'Punjab', delhi: 'Delhi',
+  surat: 'Gujarat', vadodara: 'Gujarat', ahmedabad: 'Gujarat', kolkata: 'West Bengal', noida: 'Uttar Pradesh', gurgaon: 'Haryana', gurugram: 'Haryana',
 };
-const KNOWN_STATES = ['Andhra Pradesh', 'Bihar', 'Chhattisgarh', 'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh',
-  'Maharashtra', 'Odisha', 'Punjab', 'Rajasthan', 'Tamil Nadu', 'Telangana', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Assam', 'Sikkim'];
+const KNOWN_STATES = ['Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh',
+  'Jammu and Kashmir', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha',
+  'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal'];
 
 /* ================= helpers ================= */
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const stageColor = (k) => (STAGES.find((s) => s.k === k) || STAGES[0]).c;
+const chanIcon = (k) => (CHANNELS.find((c) => c.k === k) || CHANNELS[5]).i;
 const digits = (p) => String(p ?? '').replace(/\D/g, '').slice(-10);
 const blank = (v) => v == null || String(v).trim() === '' || String(v).trim() === '—' || String(v).trim().toUpperCase() === 'NA';
+const shortEmail = (e) => (e ? String(e).split('@')[0] : '');
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.add('hidden'), ms); }
 function prioClass(p = '') { const s = (p || '').toLowerCase(); return s.includes('hot') ? 'prio-hot' : s.includes('plan') ? 'prio-plans' : s.includes('fit') ? 'prio-fit' : 'prio-other'; }
 function prioRank(p = '') { const i = PRIORITIES.findIndex((d) => d.toLowerCase() === (p || '').toLowerCase()); return i < 0 ? 9 : i; }
@@ -66,12 +76,20 @@ function fmtDate(v, withTime) {
   const o = { day: 'numeric', month: 'short' }; if (withTime) Object.assign(o, { hour: 'numeric', minute: '2-digit' });
   return d.toLocaleString('en-IN', o);
 }
+function fmtTime(v) { const d = new Date(v); return isNaN(d) ? '' : d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }); }
+function ago(v) {
+  if (!v) return '';
+  const d = (Date.now() - new Date(v)) / 864e5;
+  if (d < 1 && new Date(v).toDateString() === new Date().toDateString()) return 'today';
+  if (d < 2) return 'yesterday';
+  if (d < 30) return `${Math.floor(d)} days ago`;
+  return fmtDate(v);
+}
 function toLocalInput(v) { if (!v) return ''; const d = new Date(v); if (isNaN(d)) return ''; const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; }
 function stateOf(l) {
   const tryOne = (s) => {
     if (blank(s)) return null;
-    const parts = String(s).split(',').map((x) => x.trim()).filter(Boolean);
-    for (const p of parts.reverse()) {
+    for (const p of String(s).split(',').map((x) => x.trim()).filter(Boolean).reverse()) {
       const hit = KNOWN_STATES.find((k) => k.toLowerCase() === p.toLowerCase());
       if (hit) return hit;
       if (CITY_STATE[p.toLowerCase()]) return CITY_STATE[p.toLowerCase()];
@@ -81,13 +99,11 @@ function stateOf(l) {
   const paren = (String(l.company || '').match(/\(([^)]+)\)/) || [])[1];
   return tryOne(l.location) || tryOne(paren) || 'Not given';
 }
-function isDue(l) { return l.follow_up_at && new Date(l.follow_up_at) <= endOfToday() && !CLOSED.has(l.status); }
+const isDue = (l) => l.follow_up_at && new Date(l.follow_up_at) <= endOfToday() && !CLOSED.has(l.status);
 
 /* ================= theme ================= */
 function setTheme(t) { document.documentElement.dataset.theme = t; try { localStorage.setItem('atl-theme', t); } catch (e) {} }
-document.addEventListener('click', (e) => {
-  if (e.target.closest('[data-theme-toggle]')) setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
-});
+document.addEventListener('click', (e) => { if (e.target.closest('[data-theme-toggle]')) setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); });
 
 /* ================= data backends ================= */
 const params = new URLSearchParams(location.search);
@@ -97,43 +113,65 @@ let api;
 
 function demoApi() {
   const role = ['viewer', 'editor', 'admin'].includes(params.get('demo')) ? params.get('demo') : 'admin';
-  const now = Date.now(), day = 864e5;
-  let id = 0, nid = 0;
-  const mk = (o) => ({ id: ++id, status: 'Not called', updated_at: new Date(now - id * 36e5).toISOString(), updated_by: 'demo@example.com', ...o });
+  const now = Date.now(), day = 864e5, hr = 36e5;
+  let id = 0, iid = 0;
+  const mk = (o) => ({ id: ++id, status: 'Not called', source: 'Atlenza sign-up', updated_at: new Date(now - id * hr).toISOString(), ...o });
   const leads = [
-    mk({ priority: 'HOT: live bids this week', name: 'Asha Verma', company: 'Northline Infotech', location: 'Hyderabad, Telangana', phone: '+91 90000 00001', email: 'asha@example.com', signed_up: '2026-11-20', last_active: '2026-12-04 15:10', what_they_do: 'IT services and portals for state departments.', activity: 'Downloaded 3 e-office tenders, checked eligibility twice.', tender_to_mention: 'State e-office rollout, 3 lots, closes 18 Dec.', more_tenders: 'District portal AMC, ₹40 L, closes 22 Dec.', likely_pain: 'Checking eligibility across lots by hand.', offer: 'Eligibility check on all 3 lots; bid packs prepared together.', language_notes: 'English/Telugu.', script: 'OPEN: Hi Asha, this is [name] from Atlenza. You downloaded the e-office tenders. Are you bidding?\n\nPRICE (after the demo is booked, or if they ask): The Plus plan is ₹4,999 a year.', status: 'Demo booked', call_date: '2026-12-04', result: 'Said yes to a demo', follow_up_at: new Date(now + day).toISOString(), next_step: 'Demo Thu 3 pm' }),
-    mk({ priority: 'HOT: live bids this week', name: 'Ravi Menon', company: 'Coastline Builders', location: 'Kochi, Kerala', phone: '+91 90000 00002', status: 'No answer', follow_up_at: new Date(now - day).toISOString(), next_step: 'Try again after lunch', tender_to_mention: 'Harbour road resurfacing, ₹2.4 Cr.' }),
-    mk({ priority: 'Saw plans page', name: 'Meera Joshi', company: 'Joshi Electricals', location: 'Pune, Maharashtra', phone: '+91 90000 00003', status: 'Call back', follow_up_at: new Date(now + 3e6).toISOString(), result: 'Busy, call later today', next_step: 'Call at 6 pm' }),
-    mk({ priority: 'Saw plans page', name: 'Imran Shaikh', company: 'Shaikh Traders', location: 'Surat, Gujarat', status: 'Interested', result: 'Wants pricing on WhatsApp' }),
-    mk({ priority: 'Good fit', name: 'Kiran Rao', company: 'Rao Telecom Works', location: 'Jaipur, Rajasthan', status: 'Demo done', result: 'Demo done, thinking about Plus plan', next_step: 'Follow up Friday', follow_up_at: new Date(now + 2 * day).toISOString() }),
-    mk({ priority: 'Good fit', name: 'Sunita Das', company: 'Eastern Survey Co.', location: 'Bhubaneswar, Odisha', status: 'Won', result: 'Bought Plus plan' }),
-    mk({ priority: 'Good fit', name: 'Vikram Patel', company: 'Patel Fabrication', location: 'Vadodara, Gujarat', status: 'Not interested', objection: 'We only do private work.' }),
-    mk({ priority: 'Good fit', name: 'Neel Kapoor', company: 'Kapoor Landscapes', location: 'Bengaluru, Karnataka', tender_to_mention: 'Lakefront landscaping DPR, closes 20 Dec.' }),
-    mk({ priority: 'Backup', name: 'Farah Khan', company: 'Lens & Light Studio (Hyderabad)', what_they_do: 'Videography for tourism boards.' }),
+    mk({ priority: 'HOT: live bids this week', name: 'Asha Verma', company: 'Northline Infotech', sector: 'IT & software', owner: 'caller@example.com', location: 'Hyderabad, Telangana', phone: '+91 90000 00001', email: 'asha@example.com', signed_up: '2026-11-20', last_active: '2026-12-04 15:10', what_they_do: 'IT services and portals for state departments.', activity: 'Downloaded 3 e-office tenders, checked eligibility twice.', tender_to_mention: 'State e-office rollout, 3 lots, closes 18 Dec.', more_tenders: 'District portal AMC, ₹40 L, closes 22 Dec.', likely_pain: 'Checking eligibility across lots by hand.', offer: 'Eligibility check on all 3 lots; bid packs prepared together.', language_notes: 'English/Telugu.', script: 'OPEN: Hi Asha, this is [name] from Atlenza. You downloaded the e-office tenders. Are you bidding?\n\nPRICE (after the demo is booked, or if they ask): The Plus plan is ₹4,999 a year.', status: 'Demo booked', follow_up_at: new Date(now + day).toISOString(), next_step: 'Demo Thu 3 pm' }),
+    mk({ priority: 'HOT: live bids this week', name: 'Ravi Menon', company: 'Coastline Builders', sector: 'Civil & roads', owner: 'caller@example.com', location: 'Kochi, Kerala', phone: '+91 90000 00002', status: 'No answer', follow_up_at: new Date(now - day).toISOString(), next_step: 'Try again after lunch', tender_to_mention: 'Harbour road resurfacing, ₹2.4 Cr.' }),
+    mk({ priority: 'Saw plans page', name: 'Meera Joshi', company: 'Joshi Electricals', sector: 'Electrical, telecom & solar', owner: 'demo@example.com', location: 'Pune, Maharashtra', phone: '+91 90000 00003', status: 'Call back', follow_up_at: new Date(now + 3e6).toISOString(), next_step: 'Call at 6 pm' }),
+    mk({ priority: 'Saw plans page', name: 'Imran Shaikh', company: 'Shaikh Traders', sector: 'Supply & trading', owner: 'demo@example.com', location: 'Surat, Gujarat', status: 'Interested' }),
+    mk({ priority: 'Good fit', name: 'Kiran Rao', company: 'Rao Telecom Works', sector: 'Electrical, telecom & solar', owner: 'caller@example.com', location: 'Jaipur, Rajasthan', status: 'Demo done', next_step: 'Follow up Friday', follow_up_at: new Date(now + 2 * day).toISOString() }),
+    mk({ priority: 'Good fit', name: 'Sunita Das', company: 'Eastern Survey Co.', sector: 'Consultancy & DPR', owner: 'demo@example.com', location: 'Bhubaneswar, Odisha', status: 'Won' }),
+    mk({ priority: 'Good fit', name: 'Vikram Patel', company: 'Patel Fabrication', sector: 'Equipment & manufacturing', owner: 'caller@example.com', location: 'Vadodara, Gujarat', status: 'Not interested' }),
+    mk({ priority: 'Good fit', name: 'Neel Kapoor', company: 'Kapoor Landscapes', sector: 'Media, design & signage', location: 'Bengaluru, Karnataka', tender_to_mention: 'Lakefront landscaping DPR, closes 20 Dec.' }),
+    mk({ priority: 'Backup', name: 'Farah Khan', company: 'Lens & Light Studio (Hyderabad)', sector: 'Media, design & signage', source: 'Atlenza sign-up (backup list)', what_they_do: 'Videography for tourism boards.' }),
   ];
-  const notes = [{ id: ++nid, lead_id: 1, body: 'Confirmed demo slot on WhatsApp.', created_by: 'demo@example.com', created_at: new Date(now - 2e6).toISOString() }];
-  let access = [{ email: 'demo@example.com', role: 'admin' }, { email: 'caller@example.com', role: 'editor' }, { email: 'manager@example.com', role: 'viewer' }];
+  const ix = (lead_id, h, channel, outcome, summary, extra = {}) => ({ id: ++iid, lead_id, happened_at: new Date(now - h * hr).toISOString(), channel, outcome, summary, by_email: extra.by || 'caller@example.com', ...extra });
+  const interactions = [
+    ix(1, 50, 'Call', 'Call back', 'Busy in a meeting, asked to call tomorrow.'),
+    ix(1, 26, 'Call', 'Demo booked', 'Interested in eligibility checks across all 3 lots. Booked demo.', { next_step: 'Demo Thu 3 pm' }),
+    ix(1, 25, 'WhatsApp', null, 'Sent demo link and the 3 tender names.'),
+    ix(2, 30, 'Call', 'No answer', 'Rang twice, no answer.'),
+    ix(3, 5, 'Call', 'Call back', 'Busy, call later today.', { by: 'demo@example.com' }),
+    ix(4, 70, 'Call', 'Interested', 'Wants pricing on WhatsApp.', { by: 'demo@example.com' }),
+    ix(5, 100, 'Call', 'Demo booked', 'Demo fixed for Monday.'),
+    ix(5, 30, 'Demo', 'Demo done', 'Showed fit checks on 2 telecom tenders. Thinking about Plus plan.', { objection: 'Wants to try free plan first.' }),
+    ix(6, 120, 'Call', 'Won', 'Bought the Plus plan.', { by: 'demo@example.com' }),
+    ix(7, 80, 'Call', 'Not interested', 'Only does private work.', { objection: 'We only do private work.' }),
+  ];
+  const team = [{ email: 'demo@example.com', role: 'admin' }, { email: 'caller@example.com', role: 'editor' }, { email: 'manager@example.com', role: 'viewer' }];
   return {
     async me() { return { email: 'demo@example.com', approved: true, role }; },
     async signOut() { location.href = location.pathname; },
     async listLeads() { return structuredClone(leads); },
+    async listInteractions() { return structuredClone(interactions).sort((a, b) => b.happened_at.localeCompare(a.happened_at)); },
     async saveLead(l) {
       l = { ...l, updated_at: new Date().toISOString(), updated_by: 'demo@example.com' };
       if (l.id) { const i = leads.findIndex((x) => x.id === l.id); leads[i] = { ...leads[i], ...l }; return structuredClone(leads[i]); }
       const n = { ...l, id: ++id }; leads.push(n); return structuredClone(n);
     },
     async deleteLead(lid) { const i = leads.findIndex((x) => x.id === lid); if (i >= 0) leads.splice(i, 1); },
-    async listNotes(lid) { return notes.filter((n) => n.lead_id === lid).sort((a, b) => b.created_at.localeCompare(a.created_at)); },
-    async addNote(lid, body) { notes.push({ id: ++nid, lead_id: lid, body, created_by: 'demo@example.com', created_at: new Date().toISOString() }); },
-    async listAccess() { return structuredClone(access); },
-    async upsertAccess(email, r) { access = access.filter((a) => a.email !== email); access.push({ email, role: r }); },
-    async removeAccess(email) { access = access.filter((a) => a.email !== email); },
+    async addInteraction(x) {
+      const row = { ...x, id: ++iid, by_email: 'demo@example.com', happened_at: x.happened_at || new Date().toISOString() };
+      interactions.push(row);
+      const latest = !interactions.some((i) => i.lead_id === x.lead_id && i.id !== row.id && i.happened_at > row.happened_at);
+      const plainNote = row.channel === 'Note' && !row.outcome && !row.follow_up_at && !row.next_step;
+      if (latest && !plainNote) {
+        const l = leads.find((y) => y.id === x.lead_id);
+        Object.assign(l, { status: row.outcome || l.status, follow_up_at: row.follow_up_at || null, next_step: row.next_step || l.next_step, owner: l.owner || row.by_email, call_date: row.happened_at.slice(0, 10) });
+      }
+    },
+    async deleteInteraction(xid) { const i = interactions.findIndex((x) => x.id === xid); if (i >= 0) interactions.splice(i, 1); },
+    async listAccess() { return structuredClone(team); },
+    async upsertAccess(email, r) { const t = team.find((a) => a.email === email); if (t) t.role = r; else team.push({ email, role: r }); },
+    async removeAccess(email) { const i = team.findIndex((a) => a.email === email); if (i >= 0) team.splice(i, 1); },
   };
 }
 
 async function supaApi() {
   const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
-  // "Keep me logged in": session lives in localStorage (survives closing the browser) or sessionStorage (ends with the tab).
+  // "Keep me logged in": the session lives in localStorage (survives closing the browser) or sessionStorage (ends with the tab).
   const remember = () => { try { return localStorage.getItem('atl-remember') !== '0'; } catch (e) { return true; } };
   const safe = (fn) => { try { return fn(); } catch (e) { return null; } };
   const storage = {
@@ -146,6 +184,7 @@ async function supaApi() {
   };
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage } });
   const ok = ({ data, error }) => { if (error) throw error; return data; };
+  const all = async (q) => { const out = []; let from = 0; for (;;) { const page = ok(await q().range(from, from + 999)); out.push(...page); if (page.length < 1000) break; from += 1000; } return out; };
   return {
     sb,
     async me() {
@@ -156,19 +195,16 @@ async function supaApi() {
       return { email, approved: rows.length > 0, role: rows[0]?.role || 'viewer' };
     },
     async signOut() { await sb.auth.signOut(); location.reload(); },
-    async listLeads() {
-      const all = []; let from = 0;
-      for (;;) { const page = ok(await sb.from('leads').select('*').order('id').range(from, from + 999)); all.push(...page); if (page.length < 1000) break; from += 1000; }
-      return all;
-    },
+    listLeads: () => all(() => sb.from('leads').select('*').order('id')),
+    listInteractions: () => all(() => sb.from('interactions').select('*').order('happened_at', { ascending: false })),
     async saveLead(l) {
       const { id, created_at, updated_at, updated_by, ...rest } = l;
       return id ? ok(await sb.from('leads').update(rest).eq('id', id).select().single())
                 : ok(await sb.from('leads').insert(rest).select().single());
     },
     async deleteLead(id) { ok(await sb.from('leads').delete().eq('id', id)); },
-    async listNotes(id) { return ok(await sb.from('lead_notes').select('*').eq('lead_id', id).order('created_at', { ascending: false })); },
-    async addNote(id, body) { ok(await sb.from('lead_notes').insert({ lead_id: id, body })); },
+    async addInteraction(x) { ok(await sb.from('interactions').insert(x)); },
+    async deleteInteraction(id) { ok(await sb.from('interactions').delete().eq('id', id)); },
     async listAccess() { return ok(await sb.from('approved_emails').select('email,role').order('email')); },
     async upsertAccess(email, role) { ok(await sb.from('approved_emails').upsert({ email, role, added_by: state.me.email })); },
     async removeAccess(email) { ok(await sb.from('approved_emails').delete().eq('email', email)); },
@@ -177,11 +213,12 @@ async function supaApi() {
 
 /* ================= state ================= */
 const state = {
-  me: null, leads: [], sort: 'priority', view: 'table', editing: null, mode: 'view',
-  filter: { q: '', priority: '', status: '', state: '', kpi: '' },
+  me: null, leads: [], interactions: [], team: [], sort: 'priority', view: 'table', editing: null, mode: 'view', channel: 'Call',
+  filter: { q: '', priority: '', status: '', sector: '', state: '', owner: '', kpi: '' },
 };
 const canEdit = () => ['editor', 'admin'].includes(state.me?.role);
 const isAdmin = () => state.me?.role === 'admin';
+const leadById = (id) => state.leads.find((l) => l.id === id);
 
 /* ================= boot / login ================= */
 async function boot() {
@@ -250,57 +287,85 @@ async function enterApp(me) {
   $('#btn-access').classList.toggle('hidden', !isAdmin());
   $('#btn-add').classList.toggle('hidden', !canEdit());
   show('#app');
-  if (innerWidth < 760) { state.view = 'cards'; document.querySelectorAll('.seg button').forEach((x) => x.classList.toggle('on', x.dataset.view === 'cards')); }
+  if (innerWidth < 760) setView('cards');
   if (location.hash.includes('access_token')) history.replaceState(null, '', location.pathname + location.search);
   await reload();
 }
 async function reload() {
-  try { state.leads = await api.listLeads(); } catch (e) { toast('Could not load data: ' + e.message, 5000); state.leads = []; }
-  state.leads.forEach((l) => { l._state = stateOf(l); l.status = l.status || 'Not called'; });
-  fillFilterOptions(); render();
+  try {
+    const [leads, ix, team] = await Promise.all([api.listLeads(), api.listInteractions(), api.listAccess().catch(() => [])]);
+    state.leads = leads; state.interactions = ix; state.team = team;
+  } catch (e) { toast('Could not load data: ' + e.message, 5000); }
+  derive(); fillFilterOptions(); render();
+}
+function derive() {
+  const byLead = new Map();
+  for (const x of state.interactions) { if (!byLead.has(x.lead_id)) byLead.set(x.lead_id, []); byLead.get(x.lead_id).push(x); }
+  for (const l of state.leads) {
+    l.status = l.status || 'Not called';
+    l._state = stateOf(l);
+    const list = byLead.get(l.id) || [];
+    l._ix = list; l._touches = list.length; l._last = list[0]?.happened_at || null; l._lastBy = list[0]?.by_email || null;
+  }
+}
+function owners() {
+  return [...new Set([...state.team.map((t) => t.email), ...state.leads.map((l) => l.owner).filter(Boolean)])].sort();
 }
 function fillFilterOptions() {
-  const setOpts = (sel, first, items) => { const cur = sel.value; sel.innerHTML = `<option value="">${first}</option>` + items.map((x) => `<option>${esc(x)}</option>`).join(''); sel.value = cur; };
+  const setOpts = (sel, first, items, label = (x) => x) => { const cur = sel.value; sel.innerHTML = `<option value="">${first}</option>` + items.map((x) => `<option value="${esc(x)}">${esc(label(x))}</option>`).join(''); sel.value = cur; };
   setOpts($('#f-priority'), 'All priorities', [...new Set([...PRIORITIES, ...state.leads.map((l) => l.priority).filter(Boolean)])]);
   setOpts($('#f-status'), 'All stages', STAGES.map((s) => s.k));
+  setOpts($('#f-sector'), 'All sectors', [...new Set([...SECTORS, ...state.leads.map((l) => l.sector).filter(Boolean)])].filter((s) => state.leads.some((l) => l.sector === s)));
   setOpts($('#f-state'), 'All states', [...new Set(state.leads.map((l) => l._state))].sort());
+  setOpts($('#f-owner'), 'All callers', ['(unassigned)', ...owners()], (x) => x === '(unassigned)' ? 'Unassigned' : x);
 }
 
+const weekAgo = () => Date.now() - 7 * 864e5;
 const KPIS = [
-  { k: 'all',   l: 'Companies',       f: () => true },
-  { k: 'todo',  l: 'Not called yet',  f: (l) => l.status === 'Not called' },
-  { k: 'due',   l: 'Follow-ups due',  f: isDue, alert: true },
-  { k: 'retry', l: 'Call back / no answer', f: (l) => l.status === 'Call back' || l.status === 'No answer' },
-  { k: 'demo',  l: 'Demos booked',    f: (l) => l.status === 'Demo booked' },
-  { k: 'won',   l: 'Won',             f: (l) => l.status === 'Won' },
-  { k: 'lost',  l: 'Not interested',  f: (l) => l.status === 'Not interested' },
+  { k: 'all',   l: 'Companies',          f: () => true },
+  { k: 'todo',  l: 'Not called yet',     f: (l) => l.status === 'Not called' },
+  { k: 'due',   l: 'Follow-ups due',     f: isDue, alert: true },
+  { k: 'week',  l: 'Contacted this week', f: (l) => l._last && +new Date(l._last) >= weekAgo() },
+  { k: 'demo',  l: 'Demos booked',       f: (l) => l.status === 'Demo booked' },
+  { k: 'won',   l: 'Won',                f: (l) => l.status === 'Won' },
+  { k: 'lost',  l: 'Not interested',     f: (l) => l.status === 'Not interested' },
 ];
 
-function filtered() {
-  const { q, priority, status, state: st, kpi } = state.filter;
+function matches(l) {
+  const { q, priority, status, sector, state: st, owner, kpi } = state.filter;
   const kf = KPIS.find((k) => k.k === kpi)?.f || (() => true);
-  const qs = q.toLowerCase();
-  const rows = state.leads.filter((l) => kf(l)
-    && (!priority || l.priority === priority)
-    && (!status || l.status === status)
-    && (!st || l._state === st)
-    && (!qs || FIELDS.some((f) => String(l[f.k] ?? '').toLowerCase().includes(qs))));
+  if (!kf(l)) return false;
+  if (priority && l.priority !== priority) return false;
+  if (status && l.status !== status) return false;
+  if (sector && l.sector !== sector) return false;
+  if (st && l._state !== st) return false;
+  if (owner && (owner === '(unassigned)' ? !!l.owner : l.owner !== owner)) return false;
+  if (q) {
+    const qs = q.toLowerCase();
+    const inLead = FIELDS.some((f) => String(l[f.k] ?? '').toLowerCase().includes(qs));
+    const inIx = l._ix.some((x) => [x.summary, x.objection, x.next_step].some((v) => String(v ?? '').toLowerCase().includes(qs)));
+    if (!inLead && !inIx) return false;
+  }
+  return true;
+}
+function filtered() {
   const by = {
     priority: (a, b) => prioRank(a.priority) - prioRank(b.priority) || a.id - b.id,
     follow: (a, b) => (a.follow_up_at ? +new Date(a.follow_up_at) : Infinity) - (b.follow_up_at ? +new Date(b.follow_up_at) : Infinity) || a.id - b.id,
-    updated: (a, b) => String(b.updated_at).localeCompare(String(a.updated_at)),
-    name: (a, b) => String(a.name).localeCompare(String(b.name)),
+    last: (a, b) => (b._last ? +new Date(b._last) : 0) - (a._last ? +new Date(a._last) : 0) || a.id - b.id,
+    name: (a, b) => String(a.company || a.name).localeCompare(String(b.company || b.name)),
   }[state.sort];
-  return rows.sort(by);
+  return state.leads.filter(matches).sort(by);
 }
 
 function barsHtml(items, attr, active, color) {
   const max = Math.max(1, ...items.map((i) => i.n));
-  return items.map((i) => `<button class="bar ${active === i.k ? 'on' : ''}" data-${attr}="${esc(i.k)}" title="${esc(i.k)}: ${i.n}">
+  return items.map((i) => `<button class="bar ${active === i.k ? 'on' : ''}" data-${attr}="${esc(i.k)}" title="${esc(i.label || i.k)}: ${i.n}">
     <span class="lab">${i.c ? `<i class="dot" style="background:${i.c}"></i>` : ''}${esc(i.label || i.k)}</span>
     <span class="track"><span class="fill" style="width:${(i.n / max) * 100}%;background:${i.c || color}"></span></span>
-    <span class="n">${i.n}</span></button>`).join('');
+    <span class="n">${i.extra ?? i.n}</span></button>`).join('') || '<p class="muted small">Nothing yet.</p>';
 }
+const countBy = (key) => { const m = {}; state.leads.forEach((l) => { const k = typeof key === 'function' ? key(l) : l[key]; m[k] = (m[k] || 0) + 1; }); return m; };
 
 function render() {
   const L = state.leads, F = state.filter;
@@ -312,13 +377,16 @@ function render() {
   $('#pipe').innerHTML = stages.filter((s) => s.n).map((s) => `<span title="${esc(s.k)}: ${s.n}" data-stage="${esc(s.k)}" style="flex:${s.n / total};background:${s.c}"></span>`).join('');
   $('#stage-bars').innerHTML = barsHtml(stages, 'stage', F.status);
 
-  const prios = [...new Set([...PRIORITIES, ...L.map((l) => l.priority).filter(Boolean)])]
-    .map((p) => ({ k: p, n: L.filter((l) => l.priority === p).length })).filter((p) => p.n);
-  $('#prio-bars').innerHTML = barsHtml(prios, 'prio', F.priority, 'var(--accent)');
-
-  const counts = {}; L.forEach((l) => { counts[l._state] = (counts[l._state] || 0) + 1; });
-  const states = Object.entries(counts).map(([k, n]) => ({ k, n })).sort((a, b) => (a.k === 'Not given') - (b.k === 'Not given') || b.n - a.n).slice(0, 7);
-  $('#state-bars').innerHTML = barsHtml(states, 'st', F.state, 'var(--s-interested)');
+  const pc = countBy('priority');
+  $('#prio-bars').innerHTML = barsHtml([...new Set([...PRIORITIES, ...Object.keys(pc)])].filter((p) => pc[p]).map((p) => ({ k: p, n: pc[p] })), 'prio', F.priority, 'var(--accent)');
+  const sc = countBy((l) => l.sector || 'Other');
+  $('#sector-bars').innerHTML = barsHtml(Object.entries(sc).map(([k, n]) => ({ k, n })).sort((a, b) => b.n - a.n), 'sector', F.sector, 'var(--s-demodone)');
+  const st = countBy('_state');
+  $('#state-bars').innerHTML = barsHtml(Object.entries(st).map(([k, n]) => ({ k, n })).sort((a, b) => (a.k === 'Not given') - (b.k === 'Not given') || b.n - a.n).slice(0, 8), 'st', F.state, 'var(--s-interested)');
+  const oc = countBy((l) => l.owner || '(unassigned)');
+  const ixBy = {}; state.interactions.forEach((x) => { ixBy[x.by_email] = (ixBy[x.by_email] || 0) + 1; });
+  $('#owner-bars').innerHTML = barsHtml(Object.entries(oc).map(([k, n]) => ({ k, n, label: k === '(unassigned)' ? 'Unassigned' : k, extra: k === '(unassigned)' ? n : `${n} · ${ixBy[k] || 0}` }))
+    .sort((a, b) => (a.k === '(unassigned)') - (b.k === '(unassigned)') || b.n - a.n), 'owner', F.owner, 'var(--s-won)');
 
   renderNext();
 
@@ -330,72 +398,101 @@ function render() {
     const cls = CLOSED.has(l.status) ? '' : fu < now ? 'overdue' : fu <= eod ? 'due' : '';
     return `<span class="${cls}">${esc(fmtDate(l.follow_up_at, true))}</span>`;
   };
-  $('#tbl tbody').innerHTML = rows.map((l) => `<tr data-id="${l.id}">
+  const touchHtml = (l) => l._last ? `<div class="touch"><b>${chanIcon(l._ix[0].channel)} ${esc(ago(l._last))}</b><span>${l._touches} interaction${l._touches > 1 ? 's' : ''}</span></div>` : '<span class="muted small">Never</span>';
+  const title = (l) => blank(l.company) ? esc(l.name) : esc(l.company);
+  const sub = (l) => blank(l.company) ? '' : esc(l.name);
+
+  if (state.view === 'table') {
+    $('#tbl tbody').innerHTML = rows.map((l) => `<tr data-id="${l.id}">
       <td><span class="chip ${prioClass(l.priority)}">${esc(shortPrio(l.priority))}</span></td>
-      <td><b>${esc(l.name)}</b><div class="sub">${esc(l.company || '')}</div></td>
-      <td class="hide-sm">${esc(l._state === 'Not given' ? '' : l._state)}</td>
+      <td><b>${title(l)}</b><div class="sub">${sub(l)}</div></td>
+      <td class="hide-sm"><div class="touch"><b>${esc(l.sector || '')}</b><span>${esc(l._state === 'Not given' ? '' : l._state)}</span></div></td>
       <td><span class="chip stage" style="background:${stageColor(l.status)}">${esc(l.status)}</span></td>
-      <td class="clip hide-sm"><div>${esc(l.tender_to_mention || '')}</div></td>
+      <td class="hide-sm small">${esc(shortEmail(l.owner)) || '<span class="muted">—</span>'}</td>
+      <td class="hide-sm">${touchHtml(l)}</td>
       <td class="clip hide-sm"><div>${esc(blank(l.next_step) ? '' : l.next_step)}</div></td>
       <td>${fuHtml(l)}</td></tr>`).join('');
-  $('#card-view').innerHTML = rows.map((l) => `<div class="card" data-id="${l.id}" style="--c:${stageColor(l.status)}">
-      <div class="top"><div><h4>${esc(l.name)}</h4><div class="co">${esc(l.company || '')}</div></div>
+  } else if (state.view === 'cards') {
+    $('#card-view').innerHTML = rows.map((l) => `<div class="card" data-id="${l.id}" style="--c:${stageColor(l.status)}">
+      <div class="top"><div><h4>${title(l)}</h4><div class="co">${sub(l)}${l.sector ? ' · ' + esc(l.sector) : ''}</div></div>
         <span class="chip ${prioClass(l.priority)}">${esc(shortPrio(l.priority))}</span></div>
-      ${l.what_they_do ? `<div class="line">${esc(l.what_they_do)}</div>` : ''}
-      ${l.tender_to_mention ? `<div class="line"><b>Tender:</b> ${esc(l.tender_to_mention)}</div>` : ''}
+      ${l.tender_to_mention ? `<div class="line"><b>Tender:</b> ${esc(l.tender_to_mention)}</div>` : (l.what_they_do ? `<div class="line">${esc(l.what_they_do)}</div>` : '')}
+      ${l._ix[0]?.summary ? `<div class="line"><b>Last:</b> ${esc(l._ix[0].summary)}</div>` : ''}
       ${!blank(l.next_step) ? `<div class="line"><b>Next:</b> ${esc(l.next_step)}</div>` : ''}
       <div class="foot"><span class="chip stage" style="background:${stageColor(l.status)}">${esc(l.status)}</span>
-        <span>${l._state === 'Not given' ? '' : esc(l._state)} ${fuHtml(l)}</span></div></div>`).join('');
-  $('#table-view').classList.toggle('hidden', state.view !== 'table' || !rows.length);
-  $('#card-view').classList.toggle('hidden', state.view !== 'cards' || !rows.length);
-  $('#empty').classList.toggle('hidden', rows.length > 0);
-  $('#count').textContent = `${rows.length} of ${L.length}`;
+        <span>${l.owner ? esc(shortEmail(l.owner)) + ' · ' : ''}${l._last ? esc(ago(l._last)) : 'never contacted'} ${fuHtml(l)}</span></div></div>`).join('');
+  } else {
+    renderActivity(new Set(rows.map((l) => l.id)));
+  }
+  const n = state.view === 'activity' ? state.interactions.filter((x) => rows.some((l) => l.id === x.lead_id)).length : rows.length;
+  $('#table-view').classList.toggle('hidden', state.view !== 'table' || !n);
+  $('#card-view').classList.toggle('hidden', state.view !== 'cards' || !n);
+  $('#activity-view').classList.toggle('hidden', state.view !== 'activity' || !n);
+  $('#empty').classList.toggle('hidden', n > 0);
+  $('#count').textContent = state.view === 'activity' ? `${n} interactions` : `${rows.length} of ${L.length} companies`;
+}
+
+function renderActivity(ids) {
+  const items = state.interactions.filter((x) => ids.has(x.lead_id)).slice(0, 300);
+  const days = new Map();
+  for (const x of items) {
+    const d = new Date(x.happened_at); const key = d.toDateString();
+    if (!days.has(key)) days.set(key, { d, list: [] });
+    days.get(key).list.push(x);
+  }
+  const label = (d) => { const t = new Date().toDateString(), y = new Date(Date.now() - 864e5).toDateString(); return d.toDateString() === t ? 'Today' : d.toDateString() === y ? 'Yesterday' : d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); };
+  $('#activity-view').innerHTML = [...days.values()].map(({ d, list }) => `<div class="day"><h4>${label(d)}</h4><ul>${list.map((x) => {
+    const l = leadById(x.lead_id) || {};
+    return `<li data-id="${x.lead_id}"><span class="t">${esc(fmtTime(x.happened_at))}</span><span class="ico" title="${esc(x.channel)}">${chanIcon(x.channel)}</span>
+      <span class="co"><b>${esc(blank(l.company) ? l.name : l.company)}</b><span>${esc(blank(l.company) ? '' : l.name)}</span></span>
+      <span>${x.outcome ? `<span class="chip stage" style="background:${stageColor(x.outcome)}">${esc(x.outcome)}</span>` : `<span class="muted small">${esc(x.channel)}</span>`}</span>
+      <span class="sum">${esc(x.summary || x.next_step || '')}</span><span class="by">${esc(shortEmail(x.by_email))}</span></li>`;
+  }).join('')}</ul></div>`).join('');
 }
 
 function renderNext() {
-  const open = state.leads.filter((l) => !CLOSED.has(l.status));
   const score = (l) => {
+    if (CLOSED.has(l.status)) return 99;
     if (isDue(l)) return 0;
     if (l.status === 'Demo booked') return 1;
-    if (l.status === 'Call back' || l.status === 'No answer' || l.status === 'Interested') return 2;
+    if (['Call back', 'No answer', 'Interested', 'Demo done'].includes(l.status)) return 2;
     if (l.status === 'Not called') return 3 + prioRank(l.priority);
     return 20;
   };
-  const list = open.filter((l) => score(l) < 20)
+  const list = state.leads.filter((l) => score(l) < 20)
     .sort((a, b) => score(a) - score(b) || (a.follow_up_at ? +new Date(a.follow_up_at) : Infinity) - (b.follow_up_at ? +new Date(b.follow_up_at) : Infinity) || a.id - b.id)
-    .slice(0, 10);
+    .slice(0, 12);
   const now = new Date();
   $('#next-list').innerHTML = list.length ? list.map((l) => {
-    const due = isDue(l);
-    const when = l.follow_up_at ? `<span class="${due ? (new Date(l.follow_up_at) < now ? 'overdue' : 'due') : ''}">${esc(fmtDate(l.follow_up_at, true))}</span>` : `<span class="chip ${prioClass(l.priority)}">${esc(shortPrio(l.priority))}</span>`;
-    const why = !blank(l.next_step) ? l.next_step : l.tender_to_mention || l.company || '';
+    const when = l.follow_up_at ? `<span class="${isDue(l) ? (new Date(l.follow_up_at) < now ? 'overdue' : 'due') : ''}">${esc(fmtDate(l.follow_up_at, true))}</span>` : `<span class="chip ${prioClass(l.priority)}">${esc(shortPrio(l.priority))}</span>`;
+    const why = !blank(l.next_step) ? l.next_step : l.tender_to_mention || l.what_they_do || '';
     return `<li data-id="${l.id}"><i class="dot" style="background:${stageColor(l.status)}" title="${esc(l.status)}"></i>
-      <div class="nm"><b>${esc(l.name)}</b><span>${esc(l.status)} · ${esc(why)}</span></div><div class="when">${when}</div></li>`;
-  }).join('') : '<li class="muted">Nothing waiting. Nice.</li>';
+      <div class="nm"><b>${esc(blank(l.company) ? l.name : l.company)}</b><span>${esc(l.status)}${l.owner ? ' · ' + esc(shortEmail(l.owner)) : ''} · ${esc(why)}</span></div><div class="when">${when}</div></li>`;
+  }).join('') : '<li class="muted">Nothing waiting.</li>';
 }
 
 /* filters + clicks */
+const bindFilter = (sel, key) => $(sel).addEventListener('change', (e) => { state.filter[key] = e.target.value; render(); });
 $('#f-search').addEventListener('input', (e) => { state.filter.q = e.target.value; render(); });
-$('#f-priority').addEventListener('change', (e) => { state.filter.priority = e.target.value; render(); });
-$('#f-status').addEventListener('change', (e) => { state.filter.status = e.target.value; render(); });
-$('#f-state').addEventListener('change', (e) => { state.filter.state = e.target.value; render(); });
+bindFilter('#f-priority', 'priority'); bindFilter('#f-status', 'status'); bindFilter('#f-sector', 'sector'); bindFilter('#f-state', 'state'); bindFilter('#f-owner', 'owner');
 $('#f-sort').addEventListener('change', (e) => { state.sort = e.target.value; render(); });
-$('#f-clear').onclick = () => { state.filter = { q: '', priority: '', status: '', state: '', kpi: '' }; ['#f-search', '#f-priority', '#f-status', '#f-state'].forEach((s) => { $(s).value = ''; }); render(); };
-document.querySelector('.seg').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-view]'); if (!b) return;
-  state.view = b.dataset.view; document.querySelectorAll('.seg button').forEach((x) => x.classList.toggle('on', x === b)); render();
-});
+$('#f-clear').onclick = () => {
+  state.filter = { q: '', priority: '', status: '', sector: '', state: '', owner: '', kpi: '' };
+  ['#f-search', '#f-priority', '#f-status', '#f-sector', '#f-state', '#f-owner'].forEach((s) => { $(s).value = ''; }); render();
+};
+function setView(v) { state.view = v; document.querySelectorAll('.seg button').forEach((x) => x.classList.toggle('on', x.dataset.view === v)); }
+document.querySelector('.seg').addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (!b) return; setView(b.dataset.view); render(); });
 $('#kpis').addEventListener('click', (e) => { const b = e.target.closest('[data-kpi]'); if (!b) return; state.filter.kpi = state.filter.kpi === b.dataset.kpi || b.dataset.kpi === 'all' ? '' : b.dataset.kpi; render(); });
 function toggleFilter(key, sel, val) { state.filter[key] = state.filter[key] === val ? '' : val; $(sel).value = state.filter[key]; render(); }
-document.querySelector('.grid-3').addEventListener('click', (e) => {
-  const s = e.target.closest('[data-stage]'); if (s) return toggleFilter('status', '#f-status', s.dataset.stage);
-  const p = e.target.closest('[data-prio]'); if (p) return toggleFilter('priority', '#f-priority', p.dataset.prio);
-  const t = e.target.closest('[data-st]'); if (t) return toggleFilter('state', '#f-state', t.dataset.st);
-  const li = e.target.closest('li[data-id]'); if (li) openDrawer(state.leads.find((l) => l.id === +li.dataset.id));
+document.querySelector('.grid-2').addEventListener('click', (e) => {
+  const map = [['stage', 'status', '#f-status'], ['prio', 'priority', '#f-priority'], ['sector', 'sector', '#f-sector'], ['st', 'state', '#f-state'], ['owner', 'owner', '#f-owner']];
+  for (const [attr, key, sel] of map) { const el = e.target.closest(`[data-${attr}]`); if (el) return toggleFilter(key, sel, el.dataset[attr]); }
+  const li = e.target.closest('li[data-id]'); if (li) openDrawer(leadById(+li.dataset.id));
 });
-const openFrom = (e) => { const el = e.target.closest('[data-id]'); if (el) openDrawer(state.leads.find((l) => l.id === +el.dataset.id)); };
+const openFrom = (e) => { const el = e.target.closest('[data-id]'); if (el) openDrawer(leadById(+el.dataset.id)); };
 $('#tbl tbody').addEventListener('click', openFrom);
 $('#card-view').addEventListener('click', openFrom);
+$('#activity-view').addEventListener('click', openFrom);
 
 /* ================= company profile ================= */
 function scriptHtml(s) {
@@ -408,29 +505,49 @@ function scriptHtml(s) {
 const fact = (k, v) => blank(v) ? '' : `<div class="fact"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`;
 const block = (k, v, cls = '') => blank(v) ? '' : `<div class="block ${cls}"><span class="k">${esc(k)}</span>${esc(v)}</div>`;
 
+function logFormHtml(l) {
+  const ownerOpts = owners();
+  return `<form class="log-form" id="log-form">
+    <div class="chan">${CHANNELS.map((c) => `<button type="button" data-chan="${c.k}" class="${state.channel === c.k ? 'on' : ''}">${c.i} ${c.k}</button>`).join('')}</div>
+    <div class="log-grid">
+      <label>When<input id="lg-when" type="datetime-local" value="${esc(toLocalInput(new Date()))}"></label>
+      <label>Outcome / new stage<select id="lg-outcome"><option value="">No change (${esc(l.status)})</option>${STAGES.map((s) => `<option>${esc(s.k)}</option>`).join('')}</select></label>
+      <label>Next follow-up<input id="lg-follow" type="datetime-local"></label>
+      <label>Assigned to<select id="lg-owner"><option value="">Unassigned</option>${ownerOpts.map((o) => `<option ${o === (l.owner || state.me.email) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>
+      <label class="wide">What happened *<textarea id="lg-summary" rows="2" required placeholder="e.g. Spoke to Piyush, interested in fit checks, wants a demo on Monday"></textarea></label>
+      <label class="wide" style="grid-column:span 2">Objection (their words)<input id="lg-objection" placeholder="Optional"></label>
+      <label class="wide" style="grid-column:span 2">Next step<input id="lg-next" placeholder="e.g. Demo Mon 11 am"></label>
+    </div>
+    <div class="actions"><button class="btn primary" type="submit">Save interaction</button></div>
+  </form>`;
+}
+function timelineHtml(l) {
+  if (!l._ix.length) return '<p class="muted small">No interactions yet.</p>';
+  return `<ul class="timeline">${l._ix.map((x) => `<li style="--c:${x.outcome ? stageColor(x.outcome) : 'var(--line-2)'}">
+    <div class="tl-head">${chanIcon(x.channel)} <b>${esc(x.channel)}</b>
+      ${x.outcome ? `<span class="chip stage" style="background:${stageColor(x.outcome)}">${esc(x.outcome)}</span>` : ''}
+      <span>${esc(fmtDate(x.happened_at, true))}</span><span>· ${esc(x.by_email || '')}</span>
+      ${isAdmin() ? `<button class="btn link small" data-del-ix="${x.id}" title="Delete this entry">Delete</button>` : ''}</div>
+    ${(x.summary || x.objection || x.next_step || x.follow_up_at) ? `<div class="tl-body">${x.summary ? `<div>${esc(x.summary)}</div>` : ''}
+      ${x.objection ? `<div><span class="k">Objection:</span> ${esc(x.objection)}</div>` : ''}
+      ${x.next_step ? `<div><span class="k">Next step:</span> ${esc(x.next_step)}</div>` : ''}
+      ${x.follow_up_at ? `<div><span class="k">Follow-up:</span> ${esc(fmtDate(x.follow_up_at, true))}</div>` : ''}</div>` : ''}
+  </li>`).join('')}</ul>`;
+}
 function viewHtml(l) {
+  const tracking = [fact('Stage', l.status), fact('Assigned to', l.owner), fact('Follow-up', l.follow_up_at && fmtDate(l.follow_up_at, true)),
+    fact('Last contact', l._last && `${fmtDate(l._last, true)} (${ago(l._last)})`), fact('Interactions', String(l._touches)), fact('Next step', l.next_step)].join('');
   const about = [block('Their tender to mention', l.tender_to_mention, 'hl full'), block('What they do', l.what_they_do), block('What they did on Atlenza', l.activity),
     block('More open tenders that fit', l.more_tenders, 'full')].join('');
   const pitch = [block('Likely pain', l.likely_pain), block('What to offer them', l.offer), block('Language / notes', l.language_notes, 'full')].join('');
-  const outcome = [fact('Stage', l.status), fact('Call date', l.call_date && fmtDate(l.call_date)), fact('Follow-up', l.follow_up_at && fmtDate(l.follow_up_at, true)), fact('Caller', l.owner)].join('');
-  const outcomeText = [block('Result', l.result), block('Objection (their words)', l.objection), block('Next step', l.next_step, 'full')].join('');
-  const quick = canEdit() ? `<div class="quick-update">
-      <label>Stage<select id="q-stage">${STAGES.map((s) => `<option ${s.k === l.status ? 'selected' : ''}>${esc(s.k)}</option>`).join('')}</select></label>
-      <label>Follow-up<input id="q-follow" type="datetime-local" value="${esc(toLocalInput(l.follow_up_at))}"></label>
-      <label style="flex-basis:100%">Next step<input id="q-next" value="${esc(blank(l.next_step) ? '' : l.next_step)}" placeholder="e.g. Demo Monday 11 am"></label>
-      <button class="btn primary" id="q-save" type="button">Update</button></div>` : '';
   return `
-    <div class="sec"><h3>Call outcome</h3>${quick}
-      ${outcome ? `<div class="facts">${outcome}</div>` : ''}
-      ${outcomeText ? `<div class="blocks" style="margin-top:8px">${outcomeText}</div>` : (outcome ? '' : '<p class="muted small">Not called yet.</p>')}</div>
+    <div class="sec"><h3>Tracking</h3><div class="facts">${tracking}</div></div>
+    <div class="sec"><h3>Interactions</h3>${canEdit() ? logFormHtml(l) : ''}${timelineHtml(l)}</div>
     ${about ? `<div class="sec"><h3>About them</h3><div class="blocks">${about}</div></div>` : ''}
-    ${(pitch || !blank(l.script)) ? `<div class="sec"><h3>Pitch</h3>${pitch ? `<div class="blocks">${pitch}</div>` : ''}
-      ${!blank(l.script) ? `<div style="margin-top:8px">${scriptHtml(l.script)}</div>` : ''}</div>` : ''}
-    <div class="sec"><h3>Contact</h3><div class="facts">${[fact('Phone', l.phone), fact('Email', l.email), fact('Location', l.location),
-      fact('State', l._state), fact('Signed up on Atlenza', l.signed_up && fmtDate(l.signed_up)), fact('Last active', l.last_active)].join('')}</div></div>
-    <div class="sec notes"><h3>Call notes</h3>
-      ${canEdit() ? `<div class="note-add"><textarea id="d-note" rows="2" placeholder="What happened on this call?"></textarea><button class="btn ghost" id="d-note-add" type="button">Add note</button></div>` : ''}
-      <ul id="d-notes"><li class="muted">Loading…</li></ul></div>`;
+    ${(pitch || !blank(l.script)) ? `<div class="sec"><h3>Pitch</h3>${pitch ? `<div class="blocks">${pitch}</div>` : ''}${!blank(l.script) ? `<div style="margin-top:8px">${scriptHtml(l.script)}</div>` : ''}</div>` : ''}
+    <div class="sec"><h3>Company details</h3><div class="facts">${[fact('Company', l.company), fact('Contact person', l.name), fact('Phone', l.phone), fact('Email', l.email),
+      fact('Location', l.location), fact('State', l._state), fact('Sector', l.sector), fact('How we found them', l.source), fact('Priority', l.priority),
+      fact('Signed up on Atlenza', l.signed_up && fmtDate(l.signed_up)), fact('Last active on Atlenza', l.last_active)].join('')}</div></div>`;
 }
 
 function formHtml(l) {
@@ -441,6 +558,8 @@ function formHtml(l) {
     if (f.type === 'area') input = `<textarea id="${id}" name="${f.k}" rows="${f.rows || 3}">${esc(v)}</textarea>`;
     else if (f.type === 'stage') input = `<select id="${id}" name="${f.k}">${STAGES.map((s) => `<option ${s.k === (v || 'Not called') ? 'selected' : ''}>${esc(s.k)}</option>`).join('')}</select>`;
     else if (f.type === 'priority') input = `<select id="${id}" name="${f.k}">${prios.map((p) => `<option ${p === v ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>`;
+    else if (f.type === 'owner') input = `<select id="${id}" name="${f.k}"><option value="">Unassigned</option>${owners().map((o) => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+    else if (f.type === 'list') input = `<input id="${id}" name="${f.k}" list="${id}-list" value="${esc(v)}" placeholder="Pick or type"><datalist id="${id}-list">${f.opts.map((o) => `<option value="${esc(o)}">`).join('')}</datalist>`;
     else if (f.type === 'date') input = `<input id="${id}" name="${f.k}" type="date" value="${esc(v || '')}">`;
     else if (f.type === 'datetime') input = `<input id="${id}" name="${f.k}" type="datetime-local" value="${esc(toLocalInput(v))}">`;
     else input = `<input id="${id}" name="${f.k}" type="${f.type === 'email' ? 'email' : f.type === 'tel' ? 'tel' : 'text'}" value="${esc(v)}" ${f.req ? 'required' : ''}>`;
@@ -451,48 +570,36 @@ function formHtml(l) {
 
 function paintDrawer() {
   const l = state.editing, isNew = !l.id, editing = state.mode === 'edit';
-  $('#d-title').textContent = isNew ? 'Add company' : l.name;
-  $('#d-sub').textContent = isNew ? '' : [l.company, l._state !== 'Not given' ? l._state : ''].filter(Boolean).join(' · ');
+  $('#d-title').textContent = isNew ? 'Add company' : (blank(l.company) ? l.name : l.company);
+  $('#d-sub').textContent = isNew ? 'Fill what you know. You can add more later.' : [blank(l.company) ? '' : l.name, l.sector, l._state !== 'Not given' ? l._state : ''].filter(Boolean).join(' · ');
   $('#d-chips').innerHTML = isNew ? '' : `<span class="chip ${prioClass(l.priority)}">${esc(l.priority || '—')}</span><span class="chip stage" style="background:${stageColor(l.status)}">${esc(l.status)}</span>`;
   const tel = digits(l.phone);
   $('#d-quick').innerHTML = isNew || editing ? '' : [
     tel ? `<a class="btn ghost" href="tel:+91${tel}">📞 Call</a>` : '',
-    tel ? `<a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/91${tel}">WhatsApp</a>` : '',
-    l.email ? `<a class="btn ghost" href="mailto:${esc(l.email)}">✉ Email</a>` : '',
+    tel ? `<a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/91${tel}">💬 WhatsApp</a>` : '',
+    l.email ? `<a class="btn ghost" href="mailto:${esc(l.email)}">✉️ Email</a>` : '',
   ].join('');
   $('#d-view').classList.toggle('hidden', editing);
   $('#d-form').classList.toggle('hidden', !editing);
-  if (editing) $('#d-form').innerHTML = formHtml(l); else { $('#d-view').innerHTML = viewHtml(l); loadNotes(l.id); }
+  if (editing) $('#d-form').innerHTML = formHtml(l); else $('#d-view').innerHTML = viewHtml(l);
   $('#d-edit').classList.toggle('hidden', editing || !canEdit());
   $('#d-save').classList.toggle('hidden', !editing);
   $('#d-cancel').classList.toggle('hidden', !editing);
   $('#d-delete').classList.toggle('hidden', isNew || !editing || !isAdmin());
-  $('#d-meta').textContent = isNew ? '' : (l.updated_at ? `Updated ${fmtDate(l.updated_at, true)}${l.updated_by ? ' by ' + l.updated_by : ''}` : '');
+  $('#d-meta').textContent = isNew ? '' : (l.updated_at ? `Details updated ${fmtDate(l.updated_at, true)}${l.updated_by ? ' by ' + l.updated_by : ''}` : '');
   document.querySelector('.d-body').scrollTop = 0;
 }
 function openDrawer(lead) {
   if (!lead && !canEdit()) return;
-  state.editing = lead ? { ...lead } : { status: 'Not called', priority: 'Good fit', owner: state.me.email };
+  state.editing = lead ? lead : { status: 'Not called', priority: 'Good fit', owner: state.me.email, source: 'Atlenza sign-up', _ix: [], _touches: 0 };
   state.mode = lead ? 'view' : 'edit';
   paintDrawer();
   $('#drawer').classList.remove('hidden'); $('#drawer-bg').classList.remove('hidden');
 }
 function closeDrawer() { $('#drawer').classList.add('hidden'); $('#drawer-bg').classList.add('hidden'); state.editing = null; }
-async function loadNotes(id) {
-  const ul = $('#d-notes'); if (!ul) return;
-  try {
-    const notes = await api.listNotes(id);
-    if (state.editing?.id !== id) return;
-    ul.innerHTML = notes.length ? notes.map((n) => `<li>${esc(n.body)}<span class="by">${esc(n.created_by || '')} · ${esc(fmtDate(n.created_at, true))}</span></li>`).join('') : '<li class="muted">No notes yet.</li>';
-  } catch (e) { ul.innerHTML = `<li class="muted">${esc(e.message)}</li>`; }
-}
-async function persist(data, okMsg = 'Saved') {
-  const saved = await api.saveLead(data);
-  saved._state = stateOf(saved); saved.status = saved.status || 'Not called';
-  const i = state.leads.findIndex((l) => l.id === saved.id);
-  if (i >= 0) state.leads[i] = saved; else state.leads.push(saved);
-  fillFilterOptions(); render(); toast(okMsg);
-  return saved;
+async function refreshAndRepaint(id) {
+  await reload();
+  if (id && state.editing) { state.editing = leadById(id); state.mode = 'view'; if (state.editing) paintDrawer(); else closeDrawer(); }
 }
 
 $('#d-close').onclick = closeDrawer; $('#drawer-bg').onclick = closeDrawer;
@@ -502,23 +609,40 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeDra
 $('#btn-add').onclick = () => openDrawer(null);
 
 $('#d-view').addEventListener('click', async (e) => {
-  if (e.target.id === 'q-save') {
-    const f = $('#q-follow').value;
-    const data = { ...state.editing, status: $('#q-stage').value, follow_up_at: f ? new Date(f).toISOString() : null, next_step: $('#q-next').value.trim() || null };
-    if (data.status !== 'Not called' && !data.call_date) data.call_date = new Date().toISOString().slice(0, 10);
-    e.target.disabled = true;
-    try { const s = await persist(data, 'Updated'); state.editing = { ...s }; paintDrawer(); } catch (err) { toast('Update failed: ' + err.message, 5000); e.target.disabled = false; }
+  const ch = e.target.closest('[data-chan]');
+  if (ch) { state.channel = ch.dataset.chan; document.querySelectorAll('[data-chan]').forEach((b) => b.classList.toggle('on', b === ch)); return; }
+  const del = e.target.closest('[data-del-ix]');
+  if (del && confirm('Delete this interaction from the history?')) {
+    try { await api.deleteInteraction(+del.dataset.delIx); await refreshAndRepaint(state.editing.id); toast('Deleted'); } catch (err) { toast(err.message, 5000); }
   }
-  if (e.target.id === 'd-note-add') {
-    const body = $('#d-note').value.trim(); if (!body) return;
-    try { await api.addNote(state.editing.id, body); $('#d-note').value = ''; loadNotes(state.editing.id); } catch (err) { toast('Could not add note: ' + err.message, 5000); }
-  }
+});
+$('#d-view').addEventListener('submit', async (e) => {
+  if (e.target.id !== 'log-form') return;
+  e.preventDefault();
+  const l = state.editing, when = $('#lg-when').value, fu = $('#lg-follow').value;
+  const x = {
+    lead_id: l.id, channel: state.channel,
+    happened_at: when ? new Date(when).toISOString() : new Date().toISOString(),
+    outcome: $('#lg-outcome').value || null,
+    summary: $('#lg-summary').value.trim() || null,
+    objection: $('#lg-objection').value.trim() || null,
+    next_step: $('#lg-next').value.trim() || null,
+    follow_up_at: fu ? new Date(fu).toISOString() : null,
+  };
+  if (!x.summary) return toast('Add a line about what happened.');
+  const owner = $('#lg-owner').value || null;
+  const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true;
+  try {
+    if (owner !== (l.owner || null)) await api.saveLead({ id: l.id, owner });
+    await api.addInteraction(x);
+    await refreshAndRepaint(l.id); toast('Interaction saved');
+  } catch (err) { toast('Could not save: ' + err.message, 5000); btn.disabled = false; }
 });
 
 $('#d-save').onclick = async () => {
   const form = $('#d-form');
   if (!form.reportValidity()) return;
-  const data = { ...state.editing };
+  const data = { id: state.editing.id };
   for (const f of FIELDS) {
     const el = form.elements[f.k]; if (!el) continue;
     const v = el.value.trim();
@@ -526,31 +650,39 @@ $('#d-save').onclick = async () => {
   }
   data.status = data.status || 'Not called';
   if (!data.id) {
+    delete data.id;
     const dupe = state.leads.find((l) => (digits(data.phone) && digits(l.phone) === digits(data.phone)) || (data.email && l.email && l.email.toLowerCase() === data.email.toLowerCase()));
-    if (dupe && !confirm(`${dupe.name} already has this phone or email. Add anyway?`)) return;
+    if (dupe && !confirm(`${dupe.company || dupe.name} already has this phone or email. Add anyway?`)) return;
   }
-  delete data._state;
   const btn = $('#d-save'); btn.disabled = true;
-  try { const s = await persist(data); state.editing = { ...s }; state.mode = 'view'; paintDrawer(); }
+  try { const saved = await api.saveLead(data); state.editing = { id: saved.id }; await refreshAndRepaint(saved.id); toast('Saved'); }
   catch (e) { toast('Save failed: ' + e.message, 5000); }
   btn.disabled = false;
 };
 $('#d-delete').onclick = async () => {
-  const l = state.editing; if (!l?.id || !confirm(`Delete ${l.name}? This can't be undone.`)) return;
-  try { await api.deleteLead(l.id); state.leads = state.leads.filter((x) => x.id !== l.id); render(); closeDrawer(); toast('Deleted'); }
+  const l = state.editing; if (!l?.id || !confirm(`Delete ${l.company || l.name} and all its interactions? This can't be undone.`)) return;
+  try { await api.deleteLead(l.id); closeDrawer(); await reload(); toast('Deleted'); }
   catch (e) { toast('Delete failed: ' + e.message, 5000); }
 };
 
 /* ================= export ================= */
 $('#btn-export').onclick = () => {
-  const cols = ['id', ...FIELDS.map((f) => f.k), 'updated_at', 'updated_by'];
-  const head = ['#', ...FIELDS.map((f) => f.l), 'Updated at', 'Updated by'];
   const cell = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const csv = [head, ...filtered().map((l) => cols.map((c) => l[c]))].map((r) => r.map(cell).join(',')).join('\n');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }));
-  a.download = `atlenza-calls-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  const download = (name, rows) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + rows.map((r) => r.map(cell).join(',')).join('\n')], { type: 'text/csv' }));
+    a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const date = new Date().toISOString().slice(0, 10);
+  const rows = filtered();
+  if (state.view === 'activity') {
+    const ids = new Set(rows.map((l) => l.id));
+    download(`atlenza-interactions-${date}.csv`, [['When', 'Company', 'Contact', 'Channel', 'Outcome', 'What happened', 'Objection', 'Next step', 'Follow-up', 'By'],
+      ...state.interactions.filter((x) => ids.has(x.lead_id)).map((x) => { const l = leadById(x.lead_id) || {}; return [fmtDate(x.happened_at, true), l.company, l.name, x.channel, x.outcome, x.summary, x.objection, x.next_step, x.follow_up_at && fmtDate(x.follow_up_at, true), x.by_email]; })]);
+  } else {
+    download(`atlenza-companies-${date}.csv`, [['#', ...FIELDS.map((f) => f.l), 'State', 'Last contact', 'Interactions'],
+      ...rows.map((l) => [l.id, ...FIELDS.map((f) => l[f.k]), l._state, l._last && fmtDate(l._last, true), l._touches])]);
+  }
 };
 
 /* ================= access (admin) ================= */
@@ -560,7 +692,7 @@ $('#access').addEventListener('click', (e) => { if (e.target.id === 'access') $(
 async function renderAccess() {
   const ul = $('#a-list'); ul.innerHTML = '<li class="muted">Loading…</li>';
   try {
-    const list = await api.listAccess();
+    const list = await api.listAccess(); state.team = list;
     ul.innerHTML = list.map((a) => {
       const me = a.email === state.me.email;
       return `<li><span>${esc(a.email)}${me ? ' <span class="muted small">(you)</span>' : ''}</span>
@@ -572,7 +704,7 @@ async function renderAccess() {
 $('#a-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const email = $('#a-email').value.trim().toLowerCase(), role = $('#a-role').value;
-  try { await api.upsertAccess(email, role); $('#a-email').value = ''; toast(`${email} added as ${ROLE_LABEL[role]}`); renderAccess(); }
+  try { await api.upsertAccess(email, role); $('#a-email').value = ''; toast(`${email} added as ${ROLE_LABEL[role]}`); renderAccess(); fillFilterOptions(); }
   catch (err) { toast('Could not add: ' + err.message, 5000); }
 });
 $('#a-list').addEventListener('click', async (e) => {

@@ -171,3 +171,7 @@ revoke execute on function public.keep_one_admin() from public, anon, authentica
 drop trigger if exists keep_one_admin on public.approved_emails;
 create trigger keep_one_admin before update or delete on public.approved_emails
   for each row execute function public.keep_one_admin();
+
+-- 8. Interaction history and master-data fields: see migration "interactions_and_master_fields"
+--    (applied directly to the project on 9 Dec 2026: interactions table, apply_interaction trigger,
+--     sector/source columns, team list readable by approved users).

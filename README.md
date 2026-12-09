@@ -4,7 +4,9 @@ A dashboard for the Atlenza call list. Live at **https://avig007.github.io/atlen
 
 - **Overview:** headline counts, pipeline by stage, companies by priority and by state, and a "Call next" list (due follow-ups first, then the hottest companies not yet called). Click any bar or tile to filter.
 - **Companies:** table or card view, with search and filters for priority, stage and state.
-- **Company profile:** call outcome, what they do, their tenders, the pitch and script, contact details and call notes. Editors can update the stage, follow-up and next step in one click, or edit every field.
+- **Master list of companies:** company, contact person, phone, email, location, sector, how we found them, priority and who it's assigned to. Editors add new companies with **+ Add company**.
+- **Interaction history:** every call, WhatsApp, email, demo, meeting or note is logged against the company with when, who, outcome, what happened, objection, next step and follow-up. The newest entry updates the company's stage and follow-up automatically.
+- **Activity view:** a day-by-day feed of every interaction across all companies, so managers can see who has been approached and what happened.
 - **Light and dark theme:** use the ☀ / ☾ button. Your choice is remembered.
 - **Export CSV** of whatever is filtered.
 

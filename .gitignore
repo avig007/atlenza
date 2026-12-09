@@ -1,0 +1,6 @@
+# Never commit customer data: it lives in Supabase only.
+*.xlsx
+*.xls
+*.csv
+.DS_Store
+node_modules/

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Atlenza Calls</title>
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+
+<!-- Login -->
+<section id="login" class="screen hidden">
+  <div class="login-card">
+    <div class="brand"><span class="logo">a</span> Atlenza Calls</div>
+    <p class="muted">Sign in with your approved email. We'll email you a login link.</p>
+    <form id="login-form">
+      <label>Email<input id="login-email" type="email" required autocomplete="email" placeholder="you@company.com"></label>
+      <button class="btn primary" type="submit">Send login link</button>
+    </form>
+    <form id="code-form" class="hidden">
+      <p class="muted">Check your inbox and click the link. Or type the code from the email:</p>
+      <label>Code<input id="login-code" inputmode="numeric" autocomplete="one-time-code" placeholder="123456"></label>
+      <button class="btn primary" type="submit">Sign in</button>
+      <button class="btn ghost" type="button" id="login-back">Use another email</button>
+    </form>
+    <p id="login-msg" class="msg"></p>
+  </div>
+</section>
+
+<!-- Setup needed -->
+<section id="setup" class="screen hidden">
+  <div class="login-card">
+    <div class="brand"><span class="logo">a</span> Atlenza Calls</div>
+    <h2>Almost there</h2>
+    <p>The database isn't connected yet. Add your Supabase URL and anon key to <code>config.js</code> (see README).</p>
+    <a class="btn ghost" href="?demo">Preview with sample data</a>
+  </div>
+</section>
+
+<!-- App -->
+<section id="app" class="hidden">
+  <header class="topbar">
+    <div class="brand"><span class="logo">a</span> Atlenza Calls <span id="demo-tag" class="tag hidden">Sample data</span></div>
+    <div class="top-actions">
+      <button class="btn primary" id="btn-add">+ Add company</button>
+      <button class="btn ghost" id="btn-import">Import Excel</button>
+      <button class="btn ghost" id="btn-export">Export CSV</button>
+      <button class="btn ghost hidden" id="btn-access">Access</button>
+      <span class="who" id="who"></span>
+      <button class="btn link" id="btn-logout">Sign out</button>
+    </div>
+    <input type="file" id="file-input" accept=".xlsx,.xls,.csv" hidden>
+  </header>
+
+  <main>
+    <div class="kpis" id="kpis"></div>
+
+    <div class="panel">
+      <div class="panel-head"><h3>Pipeline</h3><span class="muted small">Click a stage to filter</span></div>
+      <div class="pipe" id="pipe"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+
+    <div class="filters">
+      <input id="f-search" type="search" placeholder="Search name, company, location, tender…">
+      <select id="f-priority"><option value="">All priorities</option></select>
+      <select id="f-status"><option value="">All stages</option></select>
+      <select id="f-sort">
+        <option value="priority">Sort: priority</option>
+        <option value="follow">Sort: follow-up date</option>
+        <option value="updated">Sort: recently updated</option>
+        <option value="name">Sort: name</option>
+      </select>
+      <button class="btn link" id="f-clear">Clear</button>
+      <span class="muted small" id="count"></span>
+    </div>
+
+    <div class="table-wrap">
+      <table id="tbl">
+        <thead><tr>
+          <th>Priority</th><th>Name / company</th><th class="hide-sm">Location</th>
+          <th>Stage</th><th class="hide-sm">Tender to mention</th><th class="hide-sm">Next step</th><th>Follow-up</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+      <p id="empty" class="empty hidden">No companies match. Try clearing filters, or import your Excel call list.</p>
+    </div>
+  </main>
+</section>
+
+<!-- Drawer: view / edit a company -->
+<div id="drawer-bg" class="drawer-bg hidden"></div>
+<aside id="drawer" class="drawer hidden" aria-modal="true" role="dialog">
+  <div class="drawer-head">
+    <div>
+      <h2 id="d-title">Company</h2>
+      <div class="quick" id="d-quick"></div>
+    </div>
+    <button class="btn link" id="d-close" aria-label="Close">✕</button>
+  </div>
+  <form id="d-form"></form>
+  <div class="notes" id="d-notes-wrap">
+    <h3>Call notes</h3>
+    <div class="note-add">
+      <textarea id="d-note" rows="2" placeholder="What happened on this call?"></textarea>
+      <button class="btn ghost" id="d-note-add" type="button">Add note</button>
+    </div>
+    <ul id="d-notes"></ul>
+  </div>
+  <div class="drawer-foot">
+    <button class="btn danger hidden" id="d-delete" type="button">Delete</button>
+    <span class="muted small" id="d-meta"></span>
+    <button class="btn ghost" id="d-cancel" type="button">Cancel</button>
+    <button class="btn primary" id="d-save" type="button">Save</button>
+  </div>
+</aside>
+
+<!-- Access manager (admins) -->
+<div id="access" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <div class="drawer-head"><h2>Who can open the dashboard</h2><button class="btn link" id="a-close">✕</button></div>
+    <p class="muted small">Only these emails can log in. Admins can add or remove people.</p>
+    <form id="a-form" class="row">
+      <input id="a-email" type="email" required placeholder="name@company.com">
+      <label class="check"><input type="checkbox" id="a-admin"> Admin</label>
+      <button class="btn primary" type="submit">Approve</button>
+    </form>
+    <ul id="a-list" class="access-list"></ul>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+</body>
+</html>

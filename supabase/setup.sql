@@ -1,6 +1,6 @@
 -- Atlenza Calls: database setup
 -- Run this once in Supabase: Dashboard -> SQL Editor -> New query -> paste -> Run.
--- STEP 0: replace YOUR_EMAIL_HERE (bottom of this file) with your own email first.
+-- STEP 0: replace avijeetgupta02@gmail.com (bottom of this file) with your own email first.
 
 -- 1. Who may log in ---------------------------------------------------------
 create table if not exists public.approved_emails (
@@ -119,5 +119,5 @@ create policy "admin delete notes"  on public.lead_notes for delete to authentic
 
 -- 5. You, as the first admin ------------------------------------------------
 insert into public.approved_emails (email, is_admin, added_by)
-values (lower('YOUR_EMAIL_HERE'), true, 'setup')
+values (lower('avijeetgupta02@gmail.com'), true, 'setup')
 on conflict (email) do update set is_admin = true;

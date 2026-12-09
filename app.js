@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=10';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=11';
 
 /* ================= constants ================= */
 const STAGES = [
@@ -236,7 +236,7 @@ async function supaApi() {
     },
     removeItem: (k) => { safe(() => localStorage.removeItem(k)); safe(() => sessionStorage.removeItem(k)); },
   };
-  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage } });
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit', storage } });
   const ok = ({ data, error }) => { if (error) throw error; return data; };
   const all = async (q) => { const out = []; let from = 0; for (;;) { const page = ok(await q().range(from, from + 999)); out.push(...page); if (page.length < 1000) break; from += 1000; } return out; };
   return {
@@ -321,37 +321,43 @@ async function routeInner() {
 function show(id) { ['#loading', '#login', '#setup', '#app'].forEach((s) => $(s).classList.toggle('hidden', s !== id)); }
 function msg(t, cls = '') { const m = $('#login-msg'); m.textContent = t; m.className = 'msg ' + cls; }
 
+let resendAt = 0, resendTimer = null;
+async function sendLink(email) {
+  try { localStorage.setItem('atl-remember', $('#login-remember').checked ? '1' : '0'); localStorage.setItem('atl-email', email); } catch (err) {}
+  msg('Sending…');
+  const { error } = await api.sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
+  if (error) {
+    if (/database error|not approved|signups not allowed/i.test(error.message)) return msg("This email doesn't have access. Ask the admin to add you.", 'err'), false;
+    if (/rate limit|too many|security purposes/i.test(error.message)) {
+      return msg('Too many login emails were sent in the last hour. If a link already reached your inbox, tap it. Otherwise please try again in about an hour.', 'err'), false;
+    }
+    return msg(error.message, 'err'), false;
+  }
+  msg('');
+  return true;
+}
+function showSent(email) {
+  $('#sent-to').textContent = email;
+  $('#login-form').classList.add('hidden'); $('#sent-box').classList.remove('hidden');
+  resendAt = Date.now() + 60000; tickResend();
+}
+function tickResend() {
+  clearInterval(resendTimer);
+  const b = $('#resend');
+  const upd = () => { const left = Math.ceil((resendAt - Date.now()) / 1000); b.disabled = left > 0; b.textContent = left > 0 ? `Send the link again (${left}s)` : 'Send the link again'; if (left <= 0) clearInterval(resendTimer); };
+  upd(); resendTimer = setInterval(upd, 1000);
+}
 $('#login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const email = $('#login-email').value.trim().toLowerCase();
-  try { localStorage.setItem('atl-remember', $('#login-remember').checked ? '1' : '0'); localStorage.setItem('atl-email', email); } catch (err) {}
-  const btn = e.submitter; btn.disabled = true; msg('Sending…');
-  const { error } = await api.sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
+  const btn = e.submitter; btn.disabled = true;
+  const ok = await sendLink(email);
   btn.disabled = false;
-  if (error) {
-    if (/database error|not approved|signups not allowed/i.test(error.message)) return msg("This email doesn't have access. Ask the admin to add you.", 'err');
-    if (/rate limit|too many|security purposes/i.test(error.message)) {
-      showCode(); return msg('Too many login emails were sent just now. If you already got one, type its code below. Otherwise try again in a little while.', 'err');
-    }
-    return msg(error.message, 'err');
-  }
-  showCode();
-  msg(`Login email sent to ${email}. You only need to do this once on this device.`, 'ok');
+  if (ok) showSent(email);
 });
-function showCode() { $('#login-form').classList.add('hidden'); $('#code-form').classList.remove('hidden'); $('#login-code').focus(); }
-$('#have-code').onclick = () => {
-  if (!$('#login-email').reportValidity()) return;
-  try { localStorage.setItem('atl-remember', $('#login-remember').checked ? '1' : '0'); } catch (err) {}
-  showCode(); msg('');
-};
+$('#resend').onclick = async () => { const email = $('#sent-to').textContent; if (await sendLink(email)) { resendAt = Date.now() + 60000; tickResend(); msg('Sent again.', 'ok'); } };
+$('#login-back').onclick = () => { $('#sent-box').classList.add('hidden'); $('#login-form').classList.remove('hidden'); msg(''); };
 try { const saved = localStorage.getItem('atl-email'); if (saved) $('#login-email').value = saved; } catch (e) {}
-$('#code-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const { error } = await api.sb.auth.verifyOtp({ email: $('#login-email').value.trim().toLowerCase(), token: $('#login-code').value.trim(), type: 'email' });
-  if (error) return msg(error.message, 'err');
-  route();
-});
-$('#login-back').onclick = () => { $('#code-form').classList.add('hidden'); $('#login-form').classList.remove('hidden'); msg(''); };
 
 /* ================= app ================= */
 async function enterApp(me) {

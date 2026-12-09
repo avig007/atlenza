@@ -21,9 +21,9 @@
     document.documentElement.dataset.theme = t;
   })();
 </script>
-<link rel="stylesheet" href="styles.css?v=10">
-<script src="vendor/supabase.js?v=10" defer></script>
-<script type="module" src="app.js?v=10"></script>
+<link rel="stylesheet" href="styles.css?v=11">
+<script src="vendor/supabase.js?v=11" defer></script>
+<script type="module" src="app.js?v=11"></script>
 <script>
   // If the app hasn't shown anything after 10 s, say so instead of leaving a blank page.
   setTimeout(function () {
@@ -50,19 +50,19 @@
 <section id="login" class="screen hidden">
   <div class="login-card">
     <div class="brand"><img class="logo" src="logo.png" alt=""> Atlenza Calls</div>
-    <p class="muted">Sign in with your approved email. We'll send you a login link.</p>
+    <p class="muted">Sign in with your approved email. We'll email you a link that logs you in.</p>
     <form id="login-form">
       <label>Email<input id="login-email" type="email" required autocomplete="email" placeholder="you@company.com"></label>
       <label class="check-row"><input type="checkbox" id="login-remember" checked> Keep me logged in on this device</label>
-      <button class="btn primary" type="submit">Continue</button>
-      <button class="btn link" type="button" id="have-code">I already have a code</button>
+      <button class="btn primary" type="submit">Send login link</button>
     </form>
-    <form id="code-form" class="hidden">
-      <p class="muted">Check your inbox and click the link, or type the code from the email:</p>
-      <label>Code<input id="login-code" inputmode="numeric" autocomplete="one-time-code" placeholder="123456"></label>
-      <button class="btn primary" type="submit">Sign in</button>
-      <button class="btn ghost" type="button" id="login-back">Use another email</button>
-    </form>
+    <div id="sent-box" class="sent hidden">
+      <div class="sent-icon">✉️</div>
+      <p><b>Check your email.</b> We sent a login link to <b id="sent-to"></b>. Tap the link in that email to open the dashboard.</p>
+      <p class="muted small">It can take a minute to arrive. Check your spam folder too. You only need to do this once on each device.</p>
+      <button class="btn ghost" type="button" id="resend">Send the link again</button>
+      <button class="btn link" type="button" id="login-back">Use another email</button>
+    </div>
     <p id="login-msg" class="msg"></p>
     <button class="btn link theme-btn" type="button" data-theme-toggle>Switch theme</button>
   </div>

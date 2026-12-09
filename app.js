@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=8';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=9';
 
 /* ================= constants ================= */
 const STAGES = [
@@ -42,6 +42,7 @@ const FIELDS = [
   { sec: 'Company', k: 'phone', l: 'Phone', type: 'tel' },
   { sec: 'Company', k: 'email', l: 'Email', type: 'email' },
   { sec: 'Company', k: 'location', l: 'Location (city, state)' },
+  { sec: 'Company', k: 'website', l: 'Website', type: 'url' },
   { sec: 'Company', k: 'sector', l: 'Sector', type: 'list', opts: SECTORS },
   { sec: 'Company', k: 'source', l: 'How we found them', type: 'list', opts: SOURCES },
   { sec: 'Tracking', k: 'priority', l: 'Priority', type: 'priority' },
@@ -50,6 +51,11 @@ const FIELDS = [
   { sec: 'Tracking', k: 'follow_up_at', l: 'Follow-up', type: 'datetime' },
   { sec: 'Tracking', k: 'next_step', l: 'Next step', type: 'area' },
   { sec: 'About them', k: 'what_they_do', l: 'What they do', type: 'area' },
+  { sec: 'Research', k: 'web_summary', l: 'From the web: what they do', type: 'area' },
+  { sec: 'Research', k: 'tender_fit', l: 'Tenders that fit them', type: 'area' },
+  { sec: 'Research', k: 'tender_keywords', l: 'Tender keywords (comma separated)', type: 'area', rows: 2 },
+  { sec: 'Research', k: 'web_sources', l: 'Sources (one link per line)', type: 'area', rows: 2 },
+  { sec: 'Research', k: 'research_note', l: 'Research note' },
   { sec: 'On Atlenza', k: 'plan', l: 'Plan', type: 'list', opts: PLANS },
   { sec: 'On Atlenza', k: 'signed_up', l: 'Signed up', type: 'date' },
   { sec: 'On Atlenza', k: 'last_active', l: 'Last active' },
@@ -172,7 +178,7 @@ function demoApi() {
     di(1, 'Service', 'Government portals'), di(1, 'Service', 'e-Office implementation'),
     di(1, 'Other', 'Ask who else in the team bids'),
   ];
-  Object.assign(leads[0], { act_searches: 22, act_opens: 9, act_downloads: 3, act_eligibility: 2, act_saved_searches: 1, act_profile_done: false, act_saw_plans: true, plan: 'Free', demo_at: new Date(now + day).toISOString(), demo_by: 'caller@example.com', demo_goal: 'Show eligibility checks across all 3 lots.' });
+  Object.assign(leads[0], { act_searches: 22, act_opens: 9, act_downloads: 3, act_eligibility: 2, act_saved_searches: 1, act_profile_done: false, act_saw_plans: true, plan: 'Free', demo_at: new Date(now + day).toISOString(), demo_by: 'caller@example.com', demo_goal: 'Show eligibility checks across all 3 lots.', website: 'https://example.com', web_summary: 'Sample summary: software services firm building portals for state departments.', web_sources: 'https://example.com/about', tender_fit: 'State e-governance portals, application maintenance and digitisation projects, ₹50 L–₹5 Cr.', tender_keywords: 'e-governance, portal development, software AMC, digitisation', research_note: 'Sample data.', researched_at: new Date().toISOString() });
   Object.assign(leads[4], { act_searches: 36, act_opens: 11, act_downloads: 2, act_saved_searches: 1, act_profile_done: true });
   const team = [{ email: 'demo@example.com', role: 'admin' }, { email: 'caller@example.com', role: 'editor' }, { email: 'manager@example.com', role: 'viewer' }];
   return {
@@ -500,7 +506,7 @@ function render() {
   if (state.view === 'table') {
     $('#tbl tbody').innerHTML = rows.map((l) => `<tr data-id="${l.id}">
       <td><span class="chip ${prioClass(l.priority)}">${esc(shortPrio(l.priority))}</span></td>
-      <td><b>${title(l)}</b><div class="sub">${sub(l)}</div></td>
+      <td><b>${title(l)}</b>${l.website ? ' <span title="Has website">🌐</span>' : ''}<div class="sub">${sub(l)}</div></td>
       <td class="hide-sm"><div class="touch"><b>${esc(l.sector || '')}</b><span>${esc(l._state === 'Not given' ? '' : l._state)}</span></div></td>
       <td><span class="chip stage" style="background:${stageColor(l.status)}">${esc(l.status)}</span></td>
       <td class="hide-sm small">${esc(shortEmail(l.owner)) || '<span class="muted">—</span>'}</td>
@@ -729,10 +735,69 @@ function suggestDemo(l) {
   for (const [re, f] of rules) if (re.test(text)) push({ kind: 'Feature', title: f });
   if (!l.act_profile_done) push({ kind: 'Feature', title: 'Company profile setup (turnover, works, Udyam)' });
   push({ kind: 'Feature', title: 'Pricing and plans' });
+  kwList(l).slice(0, 4).forEach((k) => push({ kind: 'Other', title: `Set up a saved search for "${k}"` }));
   const what = String(l.what_they_do || '').split(/\.\s+/).slice(1).join('. ');
   what.split(/[,:;]/).map((x) => x.replace(/\.$/, '').trim()).filter((x) => x && x.length < 50 && !/revenue|says|jobs above|focus/i.test(x)).slice(0, 6)
     .forEach((x) => push({ kind: 'Service', title: x.charAt(0).toUpperCase() + x.slice(1) }));
   return out;
+}
+const safeUrl = (u) => { try { const x = new URL(/^https?:/i.test(u) ? u : 'https://' + u); return /^https?:$/.test(x.protocol) ? x.href : null; } catch (e) { return null; } };
+const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } };
+const kwList = (l) => String(l.tender_keywords || '').split(',').map((k) => k.trim()).filter(Boolean);
+function kwChips(l) {
+  const kws = kwList(l);
+  return kws.length ? `<div class="kw">${kws.map((k) => `<button type="button" class="kw-chip" data-copy="${esc(k)}" title="Copy">${esc(k)}</button>`).join('')}</div>` : '';
+}
+function initials(l) { return String(blank(l.company) ? l.name : l.company).replace(/\(.*?\)/g, '').split(/\s+/).filter((w) => /^[A-Za-z\u0900-\u097F]/.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?'; }
+function detailsHtml(l) {
+  const tel = digits(l.phone), site = l.website && safeUrl(l.website);
+  const row = (icon, label, value, actions = '') => blank(value) ? '' : `<div class="drow"><span class="di">${icon}</span><div class="dv"><span class="k">${esc(label)}</span><span>${esc(value)}</span></div>${actions}</div>`;
+  const sources = String(l.web_sources || '').split(/\s+/).map(safeUrl).filter(Boolean);
+  return `
+    <div class="dcard dhero">
+      <div class="avatar" style="--c:${stageColor(l.status)}">${esc(initials(l))}</div>
+      <div class="dh">
+        <h3>${esc(blank(l.company) ? l.name : l.company)}</h3>
+        <div class="muted">${esc([blank(l.company) ? '' : l.name, l.location && !blank(l.location) ? l.location : (l._state !== 'Not given' ? l._state : '')].filter(Boolean).join(' · '))}</div>
+        <div class="dchips">${l.sector ? `<span class="chip prio-other">${esc(l.sector)}</span>` : ''}<span class="chip ${prioClass(l.priority)}">${esc(l.priority || '—')}</span>${l.plan ? `<span class="chip prio-fit">Atlenza ${esc(l.plan)}</span>` : ''}</div>
+      </div>
+      ${site ? `<a class="btn ghost" href="${esc(site)}" target="_blank" rel="noopener">🌐 ${esc(hostOf(site))}</a>` : ''}
+    </div>
+
+    <div class="dgrid">
+      <div class="dcard">
+        <h4>Contact</h4>
+        ${row('👤', 'Contact person', l.name)}
+        ${row('📞', 'Phone', l.phone, tel ? `<a class="btn link small" href="tel:+91${tel}">Call</a><a class="btn link small" target="_blank" rel="noopener" href="https://wa.me/91${tel}">WhatsApp</a>` : '')}
+        ${row('✉️', 'Email', l.email, l.email ? `<a class="btn link small" href="mailto:${esc(l.email)}">Email</a>` : '')}
+        ${row('📍', 'Location', blank(l.location) ? (l._state !== 'Not given' ? l._state : '') : l.location)}
+        ${site ? row('🌐', 'Website', hostOf(site), `<a class="btn link small" href="${esc(site)}" target="_blank" rel="noopener">Open</a>`) : ''}
+      </div>
+      <div class="dcard">
+        <h4>Company record</h4>
+        ${row('🏷️', 'Sector', l.sector)}
+        ${row('🧭', 'How we found them', l.source)}
+        ${row('🙋', 'Assigned to', l.owner)}
+        ${row('🗓️', 'Signed up on Atlenza', l.signed_up && fmtDate(l.signed_up))}
+        ${row('⏱️', 'Last active on Atlenza', l.last_active)}
+      </div>
+    </div>
+
+    <div class="dcard">
+      <h4>From the web</h4>
+      ${!blank(l.web_summary) ? `<p class="para">${esc(l.web_summary)}</p>` : '<p class="muted small">No public company profile found online yet.</p>'}
+      ${sources.length ? `<div class="sources">Sources: ${sources.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(hostOf(u))}</a>`).join(' · ')}</div>` : ''}
+      ${!blank(l.research_note) ? `<p class="note">ℹ️ ${esc(l.research_note)}</p>` : ''}
+      ${l.researched_at ? `<p class="muted small">Researched ${esc(fmtDate(l.researched_at))}</p>` : ''}
+    </div>
+
+    <div class="dcard fit">
+      <h4>🎯 Tenders that fit them</h4>
+      ${!blank(l.tender_fit) ? `<p class="para">${esc(l.tender_fit)}</p>` : '<p class="muted small">Not worked out yet.</p>'}
+      ${kwList(l).length ? `<div class="k small" style="margin-top:6px">Keywords for Atlenza search and saved searches (click to copy)</div>${kwChips(l)}` : ''}
+    </div>
+
+    ${!blank(l.what_they_do) ? `<div class="dcard"><h4>From our call list</h4><p class="para">${esc(l.what_they_do)}</p></div>` : ''}`;
 }
 function viewHtml(l) {
   const tab = state.tab;
@@ -749,14 +814,13 @@ function viewHtml(l) {
     <div class="sec"><h3>Tracking</h3><div class="facts">${tracking}</div></div>
     ${last ? `<div class="sec"><h3>Last interaction</h3>${timelineHtml({ _ix: [last] })}</div>` : ''}
     ${about ? `<div class="sec"><h3>About them</h3><div class="blocks">${about}</div></div>` : ''}
+    ${!blank(l.tender_fit) ? `<div class="sec"><h3>Tenders that fit them</h3><div class="block hl full"><span class="k">From web research</span>${esc(l.tender_fit)}</div>${kwChips(l)}</div>` : ''}
     <div class="sec"><h3>On Atlenza</h3>${usageHtml(l, false)}</div>`;
   if (tab === 'interactions') body = `<div class="sec">${canEdit() ? logFormHtml(l) : ''}${timelineHtml(l)}</div>`;
   if (tab === 'demo') body = `<div class="sec">${demoHtml(l)}</div>`;
   if (tab === 'atlenza') body = `<div class="sec">${usageHtml(l, true)}</div>`;
   if (tab === 'pitch') body = `<div class="sec">${pitch ? `<div class="blocks">${pitch}</div>` : ''}${!blank(l.script) ? `<div style="margin-top:8px">${scriptHtml(l.script)}</div>` : ''}${!pitch && blank(l.script) ? '<p class="muted small">No pitch notes yet.</p>' : ''}</div>`;
-  if (tab === 'details') body = `<div class="sec"><div class="facts">${[fact('Company', l.company), fact('Contact person', l.name), fact('Phone', l.phone), fact('Email', l.email),
-      fact('Location', l.location), fact('State', l._state), fact('Sector', l.sector), fact('How we found them', l.source), fact('Priority', l.priority),
-      fact('Assigned to', l.owner)].join('')}</div>${about ? `<div class="blocks" style="margin-top:8px">${about}</div>` : ''}</div>`;
+  if (tab === 'details') body = `<div class="sec">${detailsHtml(l)}</div>`;
   return tabs + body;
 }
 
@@ -774,7 +838,7 @@ function formHtml(l) {
     else if (f.type === 'datetime') input = `<input id="${id}" name="${f.k}" type="datetime-local" value="${esc(toLocalInput(v))}">`;
     else if (f.type === 'num') input = `<input id="${id}" name="${f.k}" type="number" min="0" step="1" value="${v ?? ''}">`;
     else if (f.type === 'bool') input = `<select id="${id}" name="${f.k}"><option value="" ${v == null ? 'selected' : ''}>Not known</option><option value="true" ${v === true ? 'selected' : ''}>Yes</option><option value="false" ${v === false ? 'selected' : ''}>No</option></select>`;
-    else input = `<input id="${id}" name="${f.k}" type="${f.type === 'email' ? 'email' : f.type === 'tel' ? 'tel' : 'text'}" value="${esc(v)}" ${f.req ? 'required' : ''}>`;
+    else input = `<input id="${id}" name="${f.k}" type="${f.type === 'email' ? 'email' : f.type === 'tel' ? 'tel' : f.type === 'url' ? 'url' : 'text'}" value="${esc(v)}" ${f.type === 'url' ? 'placeholder="https://"' : ''} ${f.req ? 'required' : ''}>`;
     return `<label class="${f.type === 'area' ? 'full' : ''}">${esc(f.l)}${f.req ? ' *' : ''}${input}</label>`;
   };
   return [...new Set(FIELDS.map((f) => f.sec))].map((s) => `<fieldset><legend>${esc(s)}</legend>${FIELDS.filter((f) => f.sec === s).map(field).join('')}</fieldset>`).join('');
@@ -822,6 +886,8 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeDra
 $('#btn-add').onclick = () => openDrawer(null);
 
 $('#d-view').addEventListener('click', async (e) => {
+  const cp = e.target.closest('[data-copy]');
+  if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copy); toast(`Copied "${cp.dataset.copy}". Paste it into Atlenza search.`); } catch (err) { toast(cp.dataset.copy); } return; }
   const tb = e.target.closest('[data-tab]');
   if (tb) { state.tab = tb.dataset.tab; paintDrawer(); return; }
   const dd = e.target.closest('[data-del-demo]');

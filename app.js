@@ -1,6 +1,6 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-/* ---------- constants ---------- */
+/* ================= constants ================= */
 const STAGES = [
   { k: 'Not called',     c: 'var(--s-notcalled)' },
   { k: 'No answer',      c: 'var(--s-noanswer)' },
@@ -12,95 +12,109 @@ const STAGES = [
   { k: 'Not interested', c: 'var(--s-lost)' },
 ];
 const CLOSED = new Set(['Won', 'Not interested']);
-const DEFAULT_PRIORITIES = ['HOT: live bids this week', 'Saw plans page', 'Good fit', 'Backup'];
+const PRIORITIES = ['HOT: live bids this week', 'Saw plans page', 'Good fit', 'Backup'];
+const ROLE_LABEL = { viewer: 'Viewer', editor: 'Editor', admin: 'Admin' };
 
-// k = database column; h = header in the Excel call list
 const FIELDS = [
-  { sec: 'Contact', k: 'name', l: 'Name', h: 'Name', req: true },
-  { sec: 'Contact', k: 'company', l: 'Company', h: 'Company' },
-  { sec: 'Contact', k: 'priority', l: 'Priority', h: 'Priority', type: 'priority' },
-  { sec: 'Contact', k: 'location', l: 'Location', h: 'Location' },
-  { sec: 'Contact', k: 'phone', l: 'Phone', h: 'Phone', type: 'tel' },
-  { sec: 'Contact', k: 'email', l: 'Email', h: 'Email', type: 'email' },
-  { sec: 'Contact', k: 'signed_up', l: 'Signed up', h: 'Signed up', type: 'date' },
-  { sec: 'Contact', k: 'last_active', l: 'Last active', h: 'Last active' },
+  { sec: 'Contact', k: 'name', l: 'Name', req: true },
+  { sec: 'Contact', k: 'company', l: 'Company' },
+  { sec: 'Contact', k: 'priority', l: 'Priority', type: 'priority' },
+  { sec: 'Contact', k: 'location', l: 'Location' },
+  { sec: 'Contact', k: 'phone', l: 'Phone', type: 'tel' },
+  { sec: 'Contact', k: 'email', l: 'Email', type: 'email' },
+  { sec: 'Contact', k: 'signed_up', l: 'Signed up on Atlenza', type: 'date' },
+  { sec: 'Contact', k: 'last_active', l: 'Last active' },
   { sec: 'Call outcome', k: 'status', l: 'Stage', type: 'stage' },
-  { sec: 'Call outcome', k: 'owner', l: 'Caller', type: 'text' },
-  { sec: 'Call outcome', k: 'call_date', l: 'Call date', h: 'Call date', type: 'date' },
+  { sec: 'Call outcome', k: 'owner', l: 'Caller' },
+  { sec: 'Call outcome', k: 'call_date', l: 'Call date', type: 'date' },
   { sec: 'Call outcome', k: 'follow_up_at', l: 'Follow-up', type: 'datetime' },
-  { sec: 'Call outcome', k: 'result', l: 'Result', h: 'Result', type: 'area' },
-  { sec: 'Call outcome', k: 'objection', l: 'Objection (their words)', h: 'Objection (their words)', type: 'area' },
-  { sec: 'Call outcome', k: 'next_step', l: 'Next step + time', h: 'Next step + time', type: 'area' },
-  { sec: 'About them', k: 'what_they_do', l: 'What they do', h: 'What they do', type: 'area' },
-  { sec: 'About them', k: 'activity', l: 'What they did on Atlenza', h: 'What they did on Atlenza (December)', type: 'area' },
-  { sec: 'About them', k: 'tender_to_mention', l: 'Their tender to mention', h: 'Their tender to mention', type: 'area' },
-  { sec: 'About them', k: 'more_tenders', l: 'More open tenders that fit', h: 'More open tenders that fit (first scan)', type: 'area' },
-  { sec: 'Pitch', k: 'likely_pain', l: 'Likely pain', h: 'Likely pain', type: 'area' },
-  { sec: 'Pitch', k: 'script', l: 'Script (say this)', h: 'Script (say this)', type: 'area', rows: 6 },
-  { sec: 'Pitch', k: 'offer', l: 'What to offer them', h: 'What to offer them', type: 'area' },
-  { sec: 'Pitch', k: 'language_notes', l: 'Language / notes', h: 'Language / notes', type: 'area' },
+  { sec: 'Call outcome', k: 'result', l: 'Result', type: 'area' },
+  { sec: 'Call outcome', k: 'objection', l: 'Objection (their words)', type: 'area' },
+  { sec: 'Call outcome', k: 'next_step', l: 'Next step + time', type: 'area' },
+  { sec: 'About them', k: 'what_they_do', l: 'What they do', type: 'area' },
+  { sec: 'About them', k: 'activity', l: 'What they did on Atlenza', type: 'area' },
+  { sec: 'About them', k: 'tender_to_mention', l: 'Their tender to mention', type: 'area' },
+  { sec: 'About them', k: 'more_tenders', l: 'More open tenders that fit', type: 'area' },
+  { sec: 'Pitch', k: 'likely_pain', l: 'Likely pain', type: 'area' },
+  { sec: 'Pitch', k: 'offer', l: 'What to offer them', type: 'area' },
+  { sec: 'Pitch', k: 'language_notes', l: 'Language / notes', type: 'area' },
+  { sec: 'Pitch', k: 'script', l: 'Script (say this)', type: 'area', rows: 7 },
 ];
 
-/* ---------- helpers ---------- */
+const CITY_STATE = {
+  hyderabad: 'Telangana', bengaluru: 'Karnataka', bangalore: 'Karnataka', chennai: 'Tamil Nadu', coimbatore: 'Tamil Nadu',
+  mumbai: 'Maharashtra', pune: 'Maharashtra', dharashiv: 'Maharashtra', jaipur: 'Rajasthan', kochi: 'Kerala', lucknow: 'Uttar Pradesh',
+  raipur: 'Chhattisgarh', vijayawada: 'Andhra Pradesh', bhubaneswar: 'Odisha', chandigarh: 'Punjab', delhi: 'Delhi',
+};
+const KNOWN_STATES = ['Andhra Pradesh', 'Bihar', 'Chhattisgarh', 'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh',
+  'Maharashtra', 'Odisha', 'Punjab', 'Rajasthan', 'Tamil Nadu', 'Telangana', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Assam', 'Sikkim'];
+
+/* ================= helpers ================= */
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const stageColor = (k) => (STAGES.find((s) => s.k === k) || STAGES[0]).c;
 const digits = (p) => String(p ?? '').replace(/\D/g, '').slice(-10);
+const blank = (v) => v == null || String(v).trim() === '' || String(v).trim() === '—' || String(v).trim().toUpperCase() === 'NA';
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.add('hidden'), ms); }
-function prioClass(p = '') { const s = p.toLowerCase(); return s.includes('hot') ? 'prio-hot' : s.includes('plan') ? 'prio-plans' : s.includes('fit') ? 'prio-fit' : 'prio-other'; }
-function prioRank(p = '') { const i = DEFAULT_PRIORITIES.findIndex((d) => d.toLowerCase() === p.toLowerCase()); return i < 0 ? 9 : i; }
+function prioClass(p = '') { const s = (p || '').toLowerCase(); return s.includes('hot') ? 'prio-hot' : s.includes('plan') ? 'prio-plans' : s.includes('fit') ? 'prio-fit' : 'prio-other'; }
+function prioRank(p = '') { const i = PRIORITIES.findIndex((d) => d.toLowerCase() === (p || '').toLowerCase()); return i < 0 ? 9 : i; }
+function shortPrio(p = '') { return (p || '').toLowerCase().startsWith('hot') ? 'HOT' : p || '—'; }
 function endOfToday() { const d = new Date(); d.setHours(23, 59, 59, 999); return d; }
 function fmtDate(v, withTime) {
   if (!v) return '';
-  const d = new Date(v); if (isNaN(d)) return v;
+  const d = new Date(v); if (isNaN(d)) return String(v);
   const o = { day: 'numeric', month: 'short' }; if (withTime) Object.assign(o, { hour: 'numeric', minute: '2-digit' });
   return d.toLocaleString('en-IN', o);
 }
 function toLocalInput(v) { if (!v) return ''; const d = new Date(v); if (isNaN(d)) return ''; const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; }
-function normDate(v) {
-  if (v == null || v === '') return null;
-  if (v instanceof Date && !isNaN(v)) return `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}`;
-  const s = String(v).trim();
-  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
-  m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/); if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
-  return null;
+function stateOf(l) {
+  const tryOne = (s) => {
+    if (blank(s)) return null;
+    const parts = String(s).split(',').map((x) => x.trim()).filter(Boolean);
+    for (const p of parts.reverse()) {
+      const hit = KNOWN_STATES.find((k) => k.toLowerCase() === p.toLowerCase());
+      if (hit) return hit;
+      if (CITY_STATE[p.toLowerCase()]) return CITY_STATE[p.toLowerCase()];
+    }
+    return null;
+  };
+  const paren = (String(l.company || '').match(/\(([^)]+)\)/) || [])[1];
+  return tryOne(l.location) || tryOne(paren) || 'Not given';
 }
-function guessStage(result) {
-  const r = String(result ?? '').toLowerCase();
-  if (!r.trim()) return 'Not called';
-  if (/not interested|cut the call as soon|wrong number|don'?t call/.test(r)) return 'Not interested';
-  if (/demo done|did the demo|demo completed/.test(r)) return 'Demo done';
-  if (/demo/.test(r) && /(book|yes|interested|done monday|scheduled)/.test(r)) return 'Demo booked';
-  if (/did not pick|didn'?t pick|no answer|not reachable|switched off/.test(r)) return 'No answer';
-  if (/call later|call back|busy|reach out|tomorrow|will s/.test(r)) return 'Call back';
-  if (/interested/.test(r)) return 'Interested';
-  return 'Call back';
-}
+function isDue(l) { return l.follow_up_at && new Date(l.follow_up_at) <= endOfToday() && !CLOSED.has(l.status); }
 
-/* ---------- data backends ---------- */
-const DEMO = new URLSearchParams(location.search).has('demo');
+/* ================= theme ================= */
+function setTheme(t) { document.documentElement.dataset.theme = t; try { localStorage.setItem('atl-theme', t); } catch (e) {} }
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-theme-toggle]')) setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+});
+
+/* ================= data backends ================= */
+const params = new URLSearchParams(location.search);
+const DEMO = params.has('demo');
 const configured = !SUPABASE_URL.startsWith('PASTE') && !SUPABASE_ANON_KEY.startsWith('PASTE');
 let api;
 
 function demoApi() {
+  const role = ['viewer', 'editor', 'admin'].includes(params.get('demo')) ? params.get('demo') : 'admin';
   const now = Date.now(), day = 864e5;
   let id = 0, nid = 0;
   const mk = (o) => ({ id: ++id, status: 'Not called', updated_at: new Date(now - id * 36e5).toISOString(), updated_by: 'demo@example.com', ...o });
   const leads = [
-    mk({ priority: 'HOT: live bids this week', name: 'Asha Verma', company: 'Northline Infotech', location: 'Hyderabad, Telangana', phone: '+91 90000 00001', email: 'asha@example.com', what_they_do: 'IT services and portals for state departments.', tender_to_mention: 'State e-office rollout, 3 lots, closes 18 Dec.', status: 'Demo booked', follow_up_at: new Date(now + day).toISOString(), next_step: 'Demo Thu 3 pm', likely_pain: 'Checking eligibility across lots by hand.' }),
+    mk({ priority: 'HOT: live bids this week', name: 'Asha Verma', company: 'Northline Infotech', location: 'Hyderabad, Telangana', phone: '+91 90000 00001', email: 'asha@example.com', signed_up: '2026-11-20', last_active: '2026-12-04 15:10', what_they_do: 'IT services and portals for state departments.', activity: 'Downloaded 3 e-office tenders, checked eligibility twice.', tender_to_mention: 'State e-office rollout, 3 lots, closes 18 Dec.', more_tenders: 'District portal AMC, ₹40 L, closes 22 Dec.', likely_pain: 'Checking eligibility across lots by hand.', offer: 'Eligibility check on all 3 lots; bid packs prepared together.', language_notes: 'English/Telugu.', script: 'OPEN: Hi Asha, this is [name] from Atlenza. You downloaded the e-office tenders. Are you bidding?\n\nPRICE (after the demo is booked, or if they ask): The Plus plan is ₹4,999 a year.', status: 'Demo booked', call_date: '2026-12-04', result: 'Said yes to a demo', follow_up_at: new Date(now + day).toISOString(), next_step: 'Demo Thu 3 pm' }),
     mk({ priority: 'HOT: live bids this week', name: 'Ravi Menon', company: 'Coastline Builders', location: 'Kochi, Kerala', phone: '+91 90000 00002', status: 'No answer', follow_up_at: new Date(now - day).toISOString(), next_step: 'Try again after lunch', tender_to_mention: 'Harbour road resurfacing, ₹2.4 Cr.' }),
     mk({ priority: 'Saw plans page', name: 'Meera Joshi', company: 'Joshi Electricals', location: 'Pune, Maharashtra', phone: '+91 90000 00003', status: 'Call back', follow_up_at: new Date(now + 3e6).toISOString(), result: 'Busy, call later today', next_step: 'Call at 6 pm' }),
     mk({ priority: 'Saw plans page', name: 'Imran Shaikh', company: 'Shaikh Traders', location: 'Surat, Gujarat', status: 'Interested', result: 'Wants pricing on WhatsApp' }),
     mk({ priority: 'Good fit', name: 'Kiran Rao', company: 'Rao Telecom Works', location: 'Jaipur, Rajasthan', status: 'Demo done', result: 'Demo done, thinking about Plus plan', next_step: 'Follow up Friday', follow_up_at: new Date(now + 2 * day).toISOString() }),
     mk({ priority: 'Good fit', name: 'Sunita Das', company: 'Eastern Survey Co.', location: 'Bhubaneswar, Odisha', status: 'Won', result: 'Bought Plus plan' }),
     mk({ priority: 'Good fit', name: 'Vikram Patel', company: 'Patel Fabrication', location: 'Vadodara, Gujarat', status: 'Not interested', objection: 'We only do private work.' }),
-    mk({ priority: 'Good fit', name: 'Neel Kapoor', company: 'Kapoor Landscapes', location: 'Bengaluru, Karnataka' }),
-    mk({ priority: 'Backup', name: 'Farah Khan', company: 'Lens & Light Studio', location: 'Hyderabad', what_they_do: 'Videography for tourism boards.' }),
+    mk({ priority: 'Good fit', name: 'Neel Kapoor', company: 'Kapoor Landscapes', location: 'Bengaluru, Karnataka', tender_to_mention: 'Lakefront landscaping DPR, closes 20 Dec.' }),
+    mk({ priority: 'Backup', name: 'Farah Khan', company: 'Lens & Light Studio (Hyderabad)', what_they_do: 'Videography for tourism boards.' }),
   ];
   const notes = [{ id: ++nid, lead_id: 1, body: 'Confirmed demo slot on WhatsApp.', created_by: 'demo@example.com', created_at: new Date(now - 2e6).toISOString() }];
-  let access = [{ email: 'demo@example.com', is_admin: true }, { email: 'caller@example.com', is_admin: false }];
+  let access = [{ email: 'demo@example.com', role: 'admin' }, { email: 'caller@example.com', role: 'editor' }, { email: 'manager@example.com', role: 'viewer' }];
   return {
-    async me() { return { email: 'demo@example.com', approved: true, isAdmin: true }; },
+    async me() { return { email: 'demo@example.com', approved: true, role }; },
     async signOut() { location.href = location.pathname; },
     async listLeads() { return structuredClone(leads); },
     async saveLead(l) {
@@ -108,12 +122,11 @@ function demoApi() {
       if (l.id) { const i = leads.findIndex((x) => x.id === l.id); leads[i] = { ...leads[i], ...l }; return structuredClone(leads[i]); }
       const n = { ...l, id: ++id }; leads.push(n); return structuredClone(n);
     },
-    async insertMany(rows) { rows.forEach((r) => leads.push({ ...r, id: ++id, updated_at: new Date().toISOString() })); },
     async deleteLead(lid) { const i = leads.findIndex((x) => x.id === lid); if (i >= 0) leads.splice(i, 1); },
     async listNotes(lid) { return notes.filter((n) => n.lead_id === lid).sort((a, b) => b.created_at.localeCompare(a.created_at)); },
     async addNote(lid, body) { notes.push({ id: ++nid, lead_id: lid, body, created_by: 'demo@example.com', created_at: new Date().toISOString() }); },
     async listAccess() { return structuredClone(access); },
-    async upsertAccess(email, is_admin) { access = access.filter((a) => a.email !== email); access.push({ email, is_admin }); },
+    async upsertAccess(email, r) { access = access.filter((a) => a.email !== email); access.push({ email, role: r }); },
     async removeAccess(email) { access = access.filter((a) => a.email !== email); },
   };
 }
@@ -128,8 +141,8 @@ async function supaApi() {
       const { data: { session } } = await sb.auth.getSession();
       if (!session) return null;
       const email = (session.user.email || '').toLowerCase();
-      const rows = ok(await sb.from('approved_emails').select('email,is_admin').eq('email', email));
-      return { email, approved: rows.length > 0, isAdmin: !!rows[0]?.is_admin };
+      const rows = ok(await sb.from('approved_emails').select('email,role').eq('email', email));
+      return { email, approved: rows.length > 0, role: rows[0]?.role || 'viewer' };
     },
     async signOut() { await sb.auth.signOut(); location.reload(); },
     async listLeads() {
@@ -142,20 +155,24 @@ async function supaApi() {
       return id ? ok(await sb.from('leads').update(rest).eq('id', id).select().single())
                 : ok(await sb.from('leads').insert(rest).select().single());
     },
-    async insertMany(rows) { for (let i = 0; i < rows.length; i += 200) ok(await sb.from('leads').insert(rows.slice(i, i + 200))); },
     async deleteLead(id) { ok(await sb.from('leads').delete().eq('id', id)); },
     async listNotes(id) { return ok(await sb.from('lead_notes').select('*').eq('lead_id', id).order('created_at', { ascending: false })); },
     async addNote(id, body) { ok(await sb.from('lead_notes').insert({ lead_id: id, body })); },
-    async listAccess() { return ok(await sb.from('approved_emails').select('email,is_admin').order('email')); },
-    async upsertAccess(email, is_admin) { ok(await sb.from('approved_emails').upsert({ email, is_admin, added_by: state.me.email })); },
+    async listAccess() { return ok(await sb.from('approved_emails').select('email,role').order('email')); },
+    async upsertAccess(email, role) { ok(await sb.from('approved_emails').upsert({ email, role, added_by: state.me.email })); },
     async removeAccess(email) { ok(await sb.from('approved_emails').delete().eq('email', email)); },
   };
 }
 
-/* ---------- state ---------- */
-const state = { me: null, leads: [], filter: { q: '', priority: '', status: '', kpi: '' }, sort: 'priority', editing: null };
+/* ================= state ================= */
+const state = {
+  me: null, leads: [], sort: 'priority', view: 'table', editing: null, mode: 'view',
+  filter: { q: '', priority: '', status: '', state: '', kpi: '' },
+};
+const canEdit = () => ['editor', 'admin'].includes(state.me?.role);
+const isAdmin = () => state.me?.role === 'admin';
 
-/* ---------- boot ---------- */
+/* ================= boot / login ================= */
 async function boot() {
   if (DEMO) { api = demoApi(); $('#demo-tag').classList.remove('hidden'); return enterApp(await api.me()); }
   if (!configured) return show('#setup');
@@ -166,13 +183,12 @@ async function boot() {
 async function route() {
   const me = await api.me().catch(() => null);
   if (!me) return show('#login');
-  if (!me.approved) { show('#login'); msg(`${me.email} is not approved. Ask the admin to add you.`, 'err'); await api.sb.auth.signOut(); return; }
+  if (!me.approved) { show('#login'); msg(`${me.email} doesn't have access. Ask the admin to add you.`, 'err'); await api.sb.auth.signOut(); return; }
   enterApp(me);
 }
 function show(id) { ['#login', '#setup', '#app'].forEach((s) => $(s).classList.toggle('hidden', s !== id)); }
 function msg(t, cls = '') { const m = $('#login-msg'); m.textContent = t; m.className = 'msg ' + cls; }
 
-/* ---------- login ---------- */
 $('#login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const email = $('#login-email').value.trim().toLowerCase();
@@ -180,8 +196,8 @@ $('#login-form').addEventListener('submit', async (e) => {
   const { error } = await api.sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
   btn.disabled = false;
   if (error) {
-    const notApproved = /database error|not approved|signups not allowed/i.test(error.message);
-    return msg(notApproved ? 'This email is not approved. Ask the admin to add you.' : error.message, 'err');
+    const blocked = /database error|not approved|signups not allowed/i.test(error.message);
+    return msg(blocked ? "This email doesn't have access. Ask the admin to add you." : error.message, 'err');
   }
   $('#login-form').classList.add('hidden'); $('#code-form').classList.remove('hidden');
   msg(`Login link sent to ${email}.`, 'ok');
@@ -194,139 +210,278 @@ $('#code-form').addEventListener('submit', async (e) => {
 });
 $('#login-back').onclick = () => { $('#code-form').classList.add('hidden'); $('#login-form').classList.remove('hidden'); msg(''); };
 
-/* ---------- app ---------- */
+/* ================= app ================= */
 async function enterApp(me) {
   state.me = me;
   $('#who').textContent = me.email;
-  $('#btn-access').classList.toggle('hidden', !me.isAdmin);
+  $('#role').textContent = ROLE_LABEL[me.role] || me.role;
+  $('#btn-access').classList.toggle('hidden', !isAdmin());
+  $('#btn-add').classList.toggle('hidden', !canEdit());
   show('#app');
+  if (innerWidth < 760) { state.view = 'cards'; document.querySelectorAll('.seg button').forEach((x) => x.classList.toggle('on', x.dataset.view === 'cards')); }
   if (location.hash.includes('access_token')) history.replaceState(null, '', location.pathname + location.search);
   await reload();
 }
 async function reload() {
   try { state.leads = await api.listLeads(); } catch (e) { toast('Could not load data: ' + e.message, 5000); state.leads = []; }
+  state.leads.forEach((l) => { l._state = stateOf(l); l.status = l.status || 'Not called'; });
   fillFilterOptions(); render();
 }
-
 function fillFilterOptions() {
-  const prios = [...new Set([...DEFAULT_PRIORITIES, ...state.leads.map((l) => l.priority).filter(Boolean)])];
-  const p = $('#f-priority'), cur = p.value;
-  p.innerHTML = '<option value="">All priorities</option>' + prios.map((x) => `<option>${esc(x)}</option>`).join('');
-  p.value = cur;
-  const s = $('#f-status');
-  if (s.options.length <= 1) s.innerHTML += STAGES.map((x) => `<option>${esc(x.k)}</option>`).join('');
+  const setOpts = (sel, first, items) => { const cur = sel.value; sel.innerHTML = `<option value="">${first}</option>` + items.map((x) => `<option>${esc(x)}</option>`).join(''); sel.value = cur; };
+  setOpts($('#f-priority'), 'All priorities', [...new Set([...PRIORITIES, ...state.leads.map((l) => l.priority).filter(Boolean)])]);
+  setOpts($('#f-status'), 'All stages', STAGES.map((s) => s.k));
+  setOpts($('#f-state'), 'All states', [...new Set(state.leads.map((l) => l._state))].sort());
 }
 
 const KPIS = [
-  { k: 'all',     l: 'Companies',          f: () => true },
-  { k: 'todo',    l: 'Not called yet',     f: (l) => l.status === 'Not called' },
-  { k: 'due',     l: 'Follow-ups due',     f: (l) => l.follow_up_at && new Date(l.follow_up_at) <= endOfToday() && !CLOSED.has(l.status), alert: true },
-  { k: 'demo',    l: 'Demos booked',       f: (l) => l.status === 'Demo booked' },
-  { k: 'won',     l: 'Won',                f: (l) => l.status === 'Won' },
-  { k: 'lost',    l: 'Not interested',     f: (l) => l.status === 'Not interested' },
+  { k: 'all',   l: 'Companies',       f: () => true },
+  { k: 'todo',  l: 'Not called yet',  f: (l) => l.status === 'Not called' },
+  { k: 'due',   l: 'Follow-ups due',  f: isDue, alert: true },
+  { k: 'retry', l: 'Call back / no answer', f: (l) => l.status === 'Call back' || l.status === 'No answer' },
+  { k: 'demo',  l: 'Demos booked',    f: (l) => l.status === 'Demo booked' },
+  { k: 'won',   l: 'Won',             f: (l) => l.status === 'Won' },
+  { k: 'lost',  l: 'Not interested',  f: (l) => l.status === 'Not interested' },
 ];
 
 function filtered() {
-  const { q, priority, status, kpi } = state.filter;
+  const { q, priority, status, state: st, kpi } = state.filter;
   const kf = KPIS.find((k) => k.k === kpi)?.f || (() => true);
   const qs = q.toLowerCase();
-  let rows = state.leads.filter((l) => kf(l)
+  const rows = state.leads.filter((l) => kf(l)
     && (!priority || l.priority === priority)
     && (!status || l.status === status)
+    && (!st || l._state === st)
     && (!qs || FIELDS.some((f) => String(l[f.k] ?? '').toLowerCase().includes(qs))));
   const by = {
     priority: (a, b) => prioRank(a.priority) - prioRank(b.priority) || a.id - b.id,
-    follow: (a, b) => (a.follow_up_at ? new Date(a.follow_up_at) : Infinity) - (b.follow_up_at ? new Date(b.follow_up_at) : Infinity) || a.id - b.id,
+    follow: (a, b) => (a.follow_up_at ? +new Date(a.follow_up_at) : Infinity) - (b.follow_up_at ? +new Date(b.follow_up_at) : Infinity) || a.id - b.id,
     updated: (a, b) => String(b.updated_at).localeCompare(String(a.updated_at)),
     name: (a, b) => String(a.name).localeCompare(String(b.name)),
   }[state.sort];
   return rows.sort(by);
 }
 
-function render() {
-  // KPIs
-  $('#kpis').innerHTML = KPIS.map((k) => `<button class="kpi ${k.alert ? 'alert' : ''} ${state.filter.kpi === k.k ? 'on' : ''}" data-kpi="${k.k}">
-      <div class="v">${state.leads.filter(k.f).length}</div><div class="l">${k.l}</div></button>`).join('');
-  // pipeline
-  const total = state.leads.length || 1;
-  const counts = STAGES.map((s) => ({ ...s, n: state.leads.filter((l) => (l.status || 'Not called') === s.k).length }));
-  $('#pipe').innerHTML = counts.filter((s) => s.n).map((s) => `<span title="${esc(s.k)}: ${s.n}" data-stage="${esc(s.k)}" style="flex:${s.n / total};background:${s.c}"></span>`).join('');
-  $('#legend').innerHTML = counts.map((s) => `<button data-stage="${esc(s.k)}" class="${state.filter.status === s.k ? 'on' : ''}"><i class="dot" style="background:${s.c}"></i>${esc(s.k)} <b>${s.n}</b></button>`).join('');
-  // table
-  const rows = filtered();
-  const eod = endOfToday(), now = new Date();
-  $('#tbl tbody').innerHTML = rows.map((l) => {
-    const fu = l.follow_up_at ? new Date(l.follow_up_at) : null;
-    const fuCls = fu && !CLOSED.has(l.status) ? (fu < now ? 'overdue' : fu <= eod ? 'due' : '') : '';
-    const stage = l.status || 'Not called';
-    return `<tr data-id="${l.id}">
-      <td><span class="chip ${prioClass(l.priority)}">${esc(l.priority || '—')}</span></td>
-      <td><b>${esc(l.name)}</b><div class="sub">${esc(l.company || '')}</div></td>
-      <td class="hide-sm">${esc(l.location || '')}</td>
-      <td><span class="chip stage" style="background:${stageColor(stage)}">${esc(stage)}</span></td>
-      <td class="clip hide-sm"><div>${esc(l.tender_to_mention || '')}</div></td>
-      <td class="clip hide-sm"><div>${esc(l.next_step || '')}</div></td>
-      <td class="${fuCls}">${fu ? esc(fmtDate(l.follow_up_at, true)) : ''}</td></tr>`;
-  }).join('');
-  $('#empty').classList.toggle('hidden', rows.length > 0);
-  $('#count').textContent = `${rows.length} of ${state.leads.length}`;
+function barsHtml(items, attr, active, color) {
+  const max = Math.max(1, ...items.map((i) => i.n));
+  return items.map((i) => `<button class="bar ${active === i.k ? 'on' : ''}" data-${attr}="${esc(i.k)}" title="${esc(i.k)}: ${i.n}">
+    <span class="lab">${i.c ? `<i class="dot" style="background:${i.c}"></i>` : ''}${esc(i.label || i.k)}</span>
+    <span class="track"><span class="fill" style="width:${(i.n / max) * 100}%;background:${i.c || color}"></span></span>
+    <span class="n">${i.n}</span></button>`).join('');
 }
 
-/* filters */
+function render() {
+  const L = state.leads, F = state.filter;
+  $('#kpis').innerHTML = KPIS.map((k) => `<button class="kpi ${k.alert ? 'alert' : ''} ${F.kpi === k.k ? 'on' : ''}" data-kpi="${k.k}">
+      <div class="v">${L.filter(k.f).length}</div><div class="l">${k.l}</div></button>`).join('');
+
+  const total = L.length || 1;
+  const stages = STAGES.map((s) => ({ ...s, n: L.filter((l) => l.status === s.k).length }));
+  $('#pipe').innerHTML = stages.filter((s) => s.n).map((s) => `<span title="${esc(s.k)}: ${s.n}" data-stage="${esc(s.k)}" style="flex:${s.n / total};background:${s.c}"></span>`).join('');
+  $('#stage-bars').innerHTML = barsHtml(stages, 'stage', F.status);
+
+  const prios = [...new Set([...PRIORITIES, ...L.map((l) => l.priority).filter(Boolean)])]
+    .map((p) => ({ k: p, n: L.filter((l) => l.priority === p).length })).filter((p) => p.n);
+  $('#prio-bars').innerHTML = barsHtml(prios, 'prio', F.priority, 'var(--accent)');
+
+  const counts = {}; L.forEach((l) => { counts[l._state] = (counts[l._state] || 0) + 1; });
+  const states = Object.entries(counts).map(([k, n]) => ({ k, n })).sort((a, b) => (a.k === 'Not given') - (b.k === 'Not given') || b.n - a.n).slice(0, 7);
+  $('#state-bars').innerHTML = barsHtml(states, 'st', F.state, 'var(--s-interested)');
+
+  renderNext();
+
+  const rows = filtered();
+  const eod = endOfToday(), now = new Date();
+  const fuHtml = (l) => {
+    if (!l.follow_up_at) return '';
+    const fu = new Date(l.follow_up_at);
+    const cls = CLOSED.has(l.status) ? '' : fu < now ? 'overdue' : fu <= eod ? 'due' : '';
+    return `<span class="${cls}">${esc(fmtDate(l.follow_up_at, true))}</span>`;
+  };
+  $('#tbl tbody').innerHTML = rows.map((l) => `<tr data-id="${l.id}">
+      <td><span class="chip ${prioClass(l.priority)}">${esc(shortPrio(l.priority))}</span></td>
+      <td><b>${esc(l.name)}</b><div class="sub">${esc(l.company || '')}</div></td>
+      <td class="hide-sm">${esc(l._state === 'Not given' ? '' : l._state)}</td>
+      <td><span class="chip stage" style="background:${stageColor(l.status)}">${esc(l.status)}</span></td>
+      <td class="clip hide-sm"><div>${esc(l.tender_to_mention || '')}</div></td>
+      <td class="clip hide-sm"><div>${esc(blank(l.next_step) ? '' : l.next_step)}</div></td>
+      <td>${fuHtml(l)}</td></tr>`).join('');
+  $('#card-view').innerHTML = rows.map((l) => `<div class="card" data-id="${l.id}" style="--c:${stageColor(l.status)}">
+      <div class="top"><div><h4>${esc(l.name)}</h4><div class="co">${esc(l.company || '')}</div></div>
+        <span class="chip ${prioClass(l.priority)}">${esc(shortPrio(l.priority))}</span></div>
+      ${l.what_they_do ? `<div class="line">${esc(l.what_they_do)}</div>` : ''}
+      ${l.tender_to_mention ? `<div class="line"><b>Tender:</b> ${esc(l.tender_to_mention)}</div>` : ''}
+      ${!blank(l.next_step) ? `<div class="line"><b>Next:</b> ${esc(l.next_step)}</div>` : ''}
+      <div class="foot"><span class="chip stage" style="background:${stageColor(l.status)}">${esc(l.status)}</span>
+        <span>${l._state === 'Not given' ? '' : esc(l._state)} ${fuHtml(l)}</span></div></div>`).join('');
+  $('#table-view').classList.toggle('hidden', state.view !== 'table' || !rows.length);
+  $('#card-view').classList.toggle('hidden', state.view !== 'cards' || !rows.length);
+  $('#empty').classList.toggle('hidden', rows.length > 0);
+  $('#count').textContent = `${rows.length} of ${L.length}`;
+}
+
+function renderNext() {
+  const open = state.leads.filter((l) => !CLOSED.has(l.status));
+  const score = (l) => {
+    if (isDue(l)) return 0;
+    if (l.status === 'Demo booked') return 1;
+    if (l.status === 'Call back' || l.status === 'No answer' || l.status === 'Interested') return 2;
+    if (l.status === 'Not called') return 3 + prioRank(l.priority);
+    return 20;
+  };
+  const list = open.filter((l) => score(l) < 20)
+    .sort((a, b) => score(a) - score(b) || (a.follow_up_at ? +new Date(a.follow_up_at) : Infinity) - (b.follow_up_at ? +new Date(b.follow_up_at) : Infinity) || a.id - b.id)
+    .slice(0, 10);
+  const now = new Date();
+  $('#next-list').innerHTML = list.length ? list.map((l) => {
+    const due = isDue(l);
+    const when = l.follow_up_at ? `<span class="${due ? (new Date(l.follow_up_at) < now ? 'overdue' : 'due') : ''}">${esc(fmtDate(l.follow_up_at, true))}</span>` : `<span class="chip ${prioClass(l.priority)}">${esc(shortPrio(l.priority))}</span>`;
+    const why = !blank(l.next_step) ? l.next_step : l.tender_to_mention || l.company || '';
+    return `<li data-id="${l.id}"><i class="dot" style="background:${stageColor(l.status)}" title="${esc(l.status)}"></i>
+      <div class="nm"><b>${esc(l.name)}</b><span>${esc(l.status)} · ${esc(why)}</span></div><div class="when">${when}</div></li>`;
+  }).join('') : '<li class="muted">Nothing waiting. Nice.</li>';
+}
+
+/* filters + clicks */
 $('#f-search').addEventListener('input', (e) => { state.filter.q = e.target.value; render(); });
 $('#f-priority').addEventListener('change', (e) => { state.filter.priority = e.target.value; render(); });
 $('#f-status').addEventListener('change', (e) => { state.filter.status = e.target.value; render(); });
+$('#f-state').addEventListener('change', (e) => { state.filter.state = e.target.value; render(); });
 $('#f-sort').addEventListener('change', (e) => { state.sort = e.target.value; render(); });
-$('#f-clear').onclick = () => { state.filter = { q: '', priority: '', status: '', kpi: '' }; $('#f-search').value = ''; $('#f-priority').value = ''; $('#f-status').value = ''; render(); };
+$('#f-clear').onclick = () => { state.filter = { q: '', priority: '', status: '', state: '', kpi: '' }; ['#f-search', '#f-priority', '#f-status', '#f-state'].forEach((s) => { $(s).value = ''; }); render(); };
+document.querySelector('.seg').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-view]'); if (!b) return;
+  state.view = b.dataset.view; document.querySelectorAll('.seg button').forEach((x) => x.classList.toggle('on', x === b)); render();
+});
 $('#kpis').addEventListener('click', (e) => { const b = e.target.closest('[data-kpi]'); if (!b) return; state.filter.kpi = state.filter.kpi === b.dataset.kpi || b.dataset.kpi === 'all' ? '' : b.dataset.kpi; render(); });
-function stageClick(e) { const b = e.target.closest('[data-stage]'); if (!b) return; state.filter.status = state.filter.status === b.dataset.stage ? '' : b.dataset.stage; $('#f-status').value = state.filter.status; render(); }
-$('#legend').addEventListener('click', stageClick); $('#pipe').addEventListener('click', stageClick);
-$('#tbl tbody').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-id]'); if (tr) openDrawer(state.leads.find((l) => l.id === +tr.dataset.id)); });
+function toggleFilter(key, sel, val) { state.filter[key] = state.filter[key] === val ? '' : val; $(sel).value = state.filter[key]; render(); }
+document.querySelector('.grid-3').addEventListener('click', (e) => {
+  const s = e.target.closest('[data-stage]'); if (s) return toggleFilter('status', '#f-status', s.dataset.stage);
+  const p = e.target.closest('[data-prio]'); if (p) return toggleFilter('priority', '#f-priority', p.dataset.prio);
+  const t = e.target.closest('[data-st]'); if (t) return toggleFilter('state', '#f-state', t.dataset.st);
+  const li = e.target.closest('li[data-id]'); if (li) openDrawer(state.leads.find((l) => l.id === +li.dataset.id));
+});
+const openFrom = (e) => { const el = e.target.closest('[data-id]'); if (el) openDrawer(state.leads.find((l) => l.id === +el.dataset.id)); };
+$('#tbl tbody').addEventListener('click', openFrom);
+$('#card-view').addEventListener('click', openFrom);
 
-/* ---------- drawer ---------- */
-function fieldHtml(f, v) {
-  const id = `fld-${f.k}`, full = f.type === 'area' ? ' full' : '';
-  let input;
-  if (f.type === 'area') input = `<textarea id="${id}" name="${f.k}" rows="${f.rows || 3}">${esc(v)}</textarea>`;
-  else if (f.type === 'stage') input = `<select id="${id}" name="${f.k}">${STAGES.map((s) => `<option ${s.k === (v || 'Not called') ? 'selected' : ''}>${esc(s.k)}</option>`).join('')}</select>`;
-  else if (f.type === 'priority') input = `<input id="${id}" name="${f.k}" list="prio-list" value="${esc(v)}"><datalist id="prio-list">${[...new Set([...DEFAULT_PRIORITIES, ...state.leads.map((l) => l.priority).filter(Boolean)])].map((p) => `<option value="${esc(p)}">`).join('')}</datalist>`;
-  else if (f.type === 'date') input = `<input id="${id}" name="${f.k}" type="date" value="${esc(normDate(v) || '')}">`;
-  else if (f.type === 'datetime') input = `<input id="${id}" name="${f.k}" type="datetime-local" value="${esc(toLocalInput(v))}">`;
-  else input = `<input id="${id}" name="${f.k}" type="${f.type === 'email' ? 'email' : f.type === 'tel' ? 'tel' : 'text'}" value="${esc(v)}" ${f.req ? 'required' : ''}>`;
-  return `<label class="${full.trim()}">${esc(f.l)}${f.req ? ' *' : ''}${input}</label>`;
+/* ================= company profile ================= */
+function scriptHtml(s) {
+  if (blank(s)) return '';
+  return `<div class="script">${String(s).split(/\n\s*\n/).map((part) => {
+    const m = part.match(/^([A-Z][A-Z ]{2,}(?:\([^)]{0,80}\))?):\s*/);
+    return `<div class="part">${m ? `<span class="tagline">${esc(m[1])}</span>` : ''}${esc(m ? part.slice(m[0].length) : part)}</div>`;
+  }).join('')}</div>`;
 }
-async function openDrawer(lead) {
-  const isNew = !lead;
-  state.editing = lead ? { ...lead } : { status: 'Not called', priority: 'Good fit', owner: state.me.email };
-  const l = state.editing;
-  $('#d-title').textContent = isNew ? 'Add company' : (l.name || 'Company');
+const fact = (k, v) => blank(v) ? '' : `<div class="fact"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`;
+const block = (k, v, cls = '') => blank(v) ? '' : `<div class="block ${cls}"><span class="k">${esc(k)}</span>${esc(v)}</div>`;
+
+function viewHtml(l) {
+  const about = [block('Their tender to mention', l.tender_to_mention, 'hl full'), block('What they do', l.what_they_do), block('What they did on Atlenza', l.activity),
+    block('More open tenders that fit', l.more_tenders, 'full')].join('');
+  const pitch = [block('Likely pain', l.likely_pain), block('What to offer them', l.offer), block('Language / notes', l.language_notes, 'full')].join('');
+  const outcome = [fact('Stage', l.status), fact('Call date', l.call_date && fmtDate(l.call_date)), fact('Follow-up', l.follow_up_at && fmtDate(l.follow_up_at, true)), fact('Caller', l.owner)].join('');
+  const outcomeText = [block('Result', l.result), block('Objection (their words)', l.objection), block('Next step', l.next_step, 'full')].join('');
+  const quick = canEdit() ? `<div class="quick-update">
+      <label>Stage<select id="q-stage">${STAGES.map((s) => `<option ${s.k === l.status ? 'selected' : ''}>${esc(s.k)}</option>`).join('')}</select></label>
+      <label>Follow-up<input id="q-follow" type="datetime-local" value="${esc(toLocalInput(l.follow_up_at))}"></label>
+      <label style="flex-basis:100%">Next step<input id="q-next" value="${esc(blank(l.next_step) ? '' : l.next_step)}" placeholder="e.g. Demo Monday 11 am"></label>
+      <button class="btn primary" id="q-save" type="button">Update</button></div>` : '';
+  return `
+    <div class="sec"><h3>Call outcome</h3>${quick}
+      ${outcome ? `<div class="facts">${outcome}</div>` : ''}
+      ${outcomeText ? `<div class="blocks" style="margin-top:8px">${outcomeText}</div>` : (outcome ? '' : '<p class="muted small">Not called yet.</p>')}</div>
+    ${about ? `<div class="sec"><h3>About them</h3><div class="blocks">${about}</div></div>` : ''}
+    ${(pitch || !blank(l.script)) ? `<div class="sec"><h3>Pitch</h3>${pitch ? `<div class="blocks">${pitch}</div>` : ''}
+      ${!blank(l.script) ? `<div style="margin-top:8px">${scriptHtml(l.script)}</div>` : ''}</div>` : ''}
+    <div class="sec"><h3>Contact</h3><div class="facts">${[fact('Phone', l.phone), fact('Email', l.email), fact('Location', l.location),
+      fact('State', l._state), fact('Signed up on Atlenza', l.signed_up && fmtDate(l.signed_up)), fact('Last active', l.last_active)].join('')}</div></div>
+    <div class="sec notes"><h3>Call notes</h3>
+      ${canEdit() ? `<div class="note-add"><textarea id="d-note" rows="2" placeholder="What happened on this call?"></textarea><button class="btn ghost" id="d-note-add" type="button">Add note</button></div>` : ''}
+      <ul id="d-notes"><li class="muted">Loading…</li></ul></div>`;
+}
+
+function formHtml(l) {
+  const prios = [...new Set([...PRIORITIES, ...state.leads.map((x) => x.priority).filter(Boolean)])];
+  const field = (f) => {
+    const v = l[f.k], id = `fld-${f.k}`;
+    let input;
+    if (f.type === 'area') input = `<textarea id="${id}" name="${f.k}" rows="${f.rows || 3}">${esc(v)}</textarea>`;
+    else if (f.type === 'stage') input = `<select id="${id}" name="${f.k}">${STAGES.map((s) => `<option ${s.k === (v || 'Not called') ? 'selected' : ''}>${esc(s.k)}</option>`).join('')}</select>`;
+    else if (f.type === 'priority') input = `<select id="${id}" name="${f.k}">${prios.map((p) => `<option ${p === v ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>`;
+    else if (f.type === 'date') input = `<input id="${id}" name="${f.k}" type="date" value="${esc(v || '')}">`;
+    else if (f.type === 'datetime') input = `<input id="${id}" name="${f.k}" type="datetime-local" value="${esc(toLocalInput(v))}">`;
+    else input = `<input id="${id}" name="${f.k}" type="${f.type === 'email' ? 'email' : f.type === 'tel' ? 'tel' : 'text'}" value="${esc(v)}" ${f.req ? 'required' : ''}>`;
+    return `<label class="${f.type === 'area' ? 'full' : ''}">${esc(f.l)}${f.req ? ' *' : ''}${input}</label>`;
+  };
+  return [...new Set(FIELDS.map((f) => f.sec))].map((s) => `<fieldset><legend>${esc(s)}</legend>${FIELDS.filter((f) => f.sec === s).map(field).join('')}</fieldset>`).join('');
+}
+
+function paintDrawer() {
+  const l = state.editing, isNew = !l.id, editing = state.mode === 'edit';
+  $('#d-title').textContent = isNew ? 'Add company' : l.name;
+  $('#d-sub').textContent = isNew ? '' : [l.company, l._state !== 'Not given' ? l._state : ''].filter(Boolean).join(' · ');
+  $('#d-chips').innerHTML = isNew ? '' : `<span class="chip ${prioClass(l.priority)}">${esc(l.priority || '—')}</span><span class="chip stage" style="background:${stageColor(l.status)}">${esc(l.status)}</span>`;
   const tel = digits(l.phone);
-  $('#d-quick').innerHTML = isNew ? '' : [
-    tel ? `<a class="btn ghost" href="tel:+91${tel}">Call</a>` : '',
+  $('#d-quick').innerHTML = isNew || editing ? '' : [
+    tel ? `<a class="btn ghost" href="tel:+91${tel}">📞 Call</a>` : '',
     tel ? `<a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/91${tel}">WhatsApp</a>` : '',
-    l.email ? `<a class="btn ghost" href="mailto:${esc(l.email)}">Email</a>` : '',
-    l.company ? `<span class="muted small" style="align-self:center">${esc(l.company)}</span>` : '',
+    l.email ? `<a class="btn ghost" href="mailto:${esc(l.email)}">✉ Email</a>` : '',
   ].join('');
-  const secs = [...new Set(FIELDS.map((f) => f.sec))];
-  $('#d-form').innerHTML = secs.map((s) => `<fieldset><legend>${esc(s)}</legend>${FIELDS.filter((f) => f.sec === s).map((f) => fieldHtml(f, l[f.k])).join('')}</fieldset>`).join('');
-  $('#d-delete').classList.toggle('hidden', isNew || !state.me.isAdmin);
-  $('#d-notes-wrap').classList.toggle('hidden', isNew);
+  $('#d-view').classList.toggle('hidden', editing);
+  $('#d-form').classList.toggle('hidden', !editing);
+  if (editing) $('#d-form').innerHTML = formHtml(l); else { $('#d-view').innerHTML = viewHtml(l); loadNotes(l.id); }
+  $('#d-edit').classList.toggle('hidden', editing || !canEdit());
+  $('#d-save').classList.toggle('hidden', !editing);
+  $('#d-cancel').classList.toggle('hidden', !editing);
+  $('#d-delete').classList.toggle('hidden', isNew || !editing || !isAdmin());
   $('#d-meta').textContent = isNew ? '' : (l.updated_at ? `Updated ${fmtDate(l.updated_at, true)}${l.updated_by ? ' by ' + l.updated_by : ''}` : '');
+  document.querySelector('.d-body').scrollTop = 0;
+}
+function openDrawer(lead) {
+  if (!lead && !canEdit()) return;
+  state.editing = lead ? { ...lead } : { status: 'Not called', priority: 'Good fit', owner: state.me.email };
+  state.mode = lead ? 'view' : 'edit';
+  paintDrawer();
   $('#drawer').classList.remove('hidden'); $('#drawer-bg').classList.remove('hidden');
-  $('#d-form').scrollTop = 0;
-  if (!isNew) loadNotes(l.id);
 }
 function closeDrawer() { $('#drawer').classList.add('hidden'); $('#drawer-bg').classList.add('hidden'); state.editing = null; }
 async function loadNotes(id) {
-  const ul = $('#d-notes'); ul.innerHTML = '<li class="muted">Loading…</li>';
+  const ul = $('#d-notes'); if (!ul) return;
   try {
     const notes = await api.listNotes(id);
+    if (state.editing?.id !== id) return;
     ul.innerHTML = notes.length ? notes.map((n) => `<li>${esc(n.body)}<span class="by">${esc(n.created_by || '')} · ${esc(fmtDate(n.created_at, true))}</span></li>`).join('') : '<li class="muted">No notes yet.</li>';
   } catch (e) { ul.innerHTML = `<li class="muted">${esc(e.message)}</li>`; }
 }
-$('#d-close').onclick = closeDrawer; $('#d-cancel').onclick = closeDrawer; $('#drawer-bg').onclick = closeDrawer;
+async function persist(data, okMsg = 'Saved') {
+  const saved = await api.saveLead(data);
+  saved._state = stateOf(saved); saved.status = saved.status || 'Not called';
+  const i = state.leads.findIndex((l) => l.id === saved.id);
+  if (i >= 0) state.leads[i] = saved; else state.leads.push(saved);
+  fillFilterOptions(); render(); toast(okMsg);
+  return saved;
+}
+
+$('#d-close').onclick = closeDrawer; $('#drawer-bg').onclick = closeDrawer;
+$('#d-cancel').onclick = () => { if (!state.editing?.id) return closeDrawer(); state.mode = 'view'; paintDrawer(); };
+$('#d-edit').onclick = () => { state.mode = 'edit'; paintDrawer(); };
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeDrawer(); $('#access').classList.add('hidden'); } });
 $('#btn-add').onclick = () => openDrawer(null);
+
+$('#d-view').addEventListener('click', async (e) => {
+  if (e.target.id === 'q-save') {
+    const f = $('#q-follow').value;
+    const data = { ...state.editing, status: $('#q-stage').value, follow_up_at: f ? new Date(f).toISOString() : null, next_step: $('#q-next').value.trim() || null };
+    if (data.status !== 'Not called' && !data.call_date) data.call_date = new Date().toISOString().slice(0, 10);
+    e.target.disabled = true;
+    try { const s = await persist(data, 'Updated'); state.editing = { ...s }; paintDrawer(); } catch (err) { toast('Update failed: ' + err.message, 5000); e.target.disabled = false; }
+  }
+  if (e.target.id === 'd-note-add') {
+    const body = $('#d-note').value.trim(); if (!body) return;
+    try { await api.addNote(state.editing.id, body); $('#d-note').value = ''; loadNotes(state.editing.id); } catch (err) { toast('Could not add note: ' + err.message, 5000); }
+  }
+});
 
 $('#d-save').onclick = async () => {
   const form = $('#d-form');
@@ -334,24 +489,18 @@ $('#d-save').onclick = async () => {
   const data = { ...state.editing };
   for (const f of FIELDS) {
     const el = form.elements[f.k]; if (!el) continue;
-    let v = el.value.trim();
-    if (f.type === 'datetime') v = v ? new Date(v).toISOString() : null;
-    else if (f.type === 'date') v = v || null;
-    else v = v || null;
-    data[f.k] = v;
+    const v = el.value.trim();
+    data[f.k] = f.type === 'datetime' ? (v ? new Date(v).toISOString() : null) : (v || null);
   }
   data.status = data.status || 'Not called';
   if (!data.id) {
     const dupe = state.leads.find((l) => (digits(data.phone) && digits(l.phone) === digits(data.phone)) || (data.email && l.email && l.email.toLowerCase() === data.email.toLowerCase()));
     if (dupe && !confirm(`${dupe.name} already has this phone or email. Add anyway?`)) return;
   }
+  delete data._state;
   const btn = $('#d-save'); btn.disabled = true;
-  try {
-    const saved = await api.saveLead(data);
-    const i = state.leads.findIndex((l) => l.id === saved.id);
-    if (i >= 0) state.leads[i] = saved; else state.leads.push(saved);
-    fillFilterOptions(); render(); closeDrawer(); toast('Saved');
-  } catch (e) { toast('Save failed: ' + e.message, 5000); }
+  try { const s = await persist(data); state.editing = { ...s }; state.mode = 'view'; paintDrawer(); }
+  catch (e) { toast('Save failed: ' + e.message, 5000); }
   btn.disabled = false;
 };
 $('#d-delete').onclick = async () => {
@@ -359,60 +508,8 @@ $('#d-delete').onclick = async () => {
   try { await api.deleteLead(l.id); state.leads = state.leads.filter((x) => x.id !== l.id); render(); closeDrawer(); toast('Deleted'); }
   catch (e) { toast('Delete failed: ' + e.message, 5000); }
 };
-$('#d-note-add').onclick = async () => {
-  const body = $('#d-note').value.trim(); if (!body || !state.editing?.id) return;
-  try { await api.addNote(state.editing.id, body); $('#d-note').value = ''; loadNotes(state.editing.id); }
-  catch (e) { toast('Could not add note: ' + e.message, 5000); }
-};
 
-/* ---------- import ---------- */
-$('#btn-import').onclick = () => $('#file-input').click();
-$('#file-input').addEventListener('change', async (e) => {
-  const file = e.target.files[0]; e.target.value = '';
-  if (!file) return;
-  if (!window.XLSX) return toast('Excel reader still loading, try again in a second.');
-  try {
-    const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true });
-    const rows = [];
-    for (const name of wb.SheetNames) {
-      const grid = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: null, raw: true });
-      const hi = grid.findIndex((r) => r && r.some((c) => String(c ?? '').trim() === 'Name'));
-      if (hi >= 0) {
-        const head = grid[hi].map((h) => String(h ?? '').trim());
-        for (const r of grid.slice(hi + 1)) {
-          const get = (h) => { const i = head.indexOf(h); return i >= 0 ? r[i] : null; };
-          if (!get('Name')) continue;
-          const lead = {};
-          for (const f of FIELDS) if (f.h) { const v = get(f.h); lead[f.k] = f.type === 'date' ? normDate(v) : (v == null || v === '' ? null : String(v).trim()); }
-          lead.status = guessStage(lead.result);
-          rows.push(lead);
-        }
-        continue;
-      }
-      const bi = grid.findIndex((r) => r && String(r[0] ?? '').trim().toLowerCase().startsWith('name and why'));
-      if (bi >= 0) {
-        for (const r of grid.slice(bi + 1)) {
-          if (!r || !r[0]) continue;
-          const txt = String(r[0]); const cut = txt.indexOf(':');
-          const head = cut > 0 ? txt.slice(0, cut) : txt; const why = cut > 0 ? txt.slice(cut + 1).trim() : null;
-          const parts = head.split(',').map((s) => s.trim());
-          rows.push({ name: parts[0], company: parts[1] || null, location: parts.slice(2).join(', ') || null, what_they_do: why, phone: r[1] ? String(r[1]) : null, email: r[2] ? String(r[2]) : null, priority: 'Backup', status: 'Not called' });
-        }
-      }
-    }
-    if (!rows.length) return toast('No rows found. The sheet needs a "Name" column.', 5000);
-    const key = (l) => digits(l.phone) || (l.email || '').toLowerCase() || (l.name || '').toLowerCase();
-    const have = new Set(state.leads.map(key));
-    const fresh = []; for (const r of rows) { const k = key(r); if (!have.has(k)) { have.add(k); fresh.push(r); } }
-    if (!fresh.length) return toast(`All ${rows.length} rows are already in the dashboard.`, 4000);
-    if (!confirm(`Add ${fresh.length} new companies? (${rows.length - fresh.length} already here will be skipped.)`)) return;
-    await api.insertMany(fresh);
-    await reload();
-    toast(`Added ${fresh.length} companies`, 3500);
-  } catch (err) { toast('Import failed: ' + err.message, 6000); }
-});
-
-/* ---------- export ---------- */
+/* ================= export ================= */
 $('#btn-export').onclick = () => {
   const cols = ['id', ...FIELDS.map((f) => f.k), 'updated_at', 'updated_by'];
   const head = ['#', ...FIELDS.map((f) => f.l), 'Updated at', 'Updated by'];
@@ -424,34 +521,37 @@ $('#btn-export').onclick = () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
 
-/* ---------- access (admin) ---------- */
-$('#btn-access').onclick = async () => { $('#access').classList.remove('hidden'); renderAccess(); };
+/* ================= access (admin) ================= */
+$('#btn-access').onclick = () => { $('#access').classList.remove('hidden'); renderAccess(); };
 $('#a-close').onclick = () => $('#access').classList.add('hidden');
 $('#access').addEventListener('click', (e) => { if (e.target.id === 'access') $('#access').classList.add('hidden'); });
 async function renderAccess() {
   const ul = $('#a-list'); ul.innerHTML = '<li class="muted">Loading…</li>';
   try {
     const list = await api.listAccess();
-    ul.innerHTML = list.map((a) => `<li><span>${esc(a.email)}</span>
-      <label class="check"><input type="checkbox" data-admin="${esc(a.email)}" ${a.is_admin ? 'checked' : ''} ${a.email === state.me.email ? 'disabled' : ''}> Admin</label>
-      ${a.email === state.me.email ? '<span class="muted small" style="flex:0">you</span>' : `<button class="btn link" data-remove="${esc(a.email)}">Remove</button>`}</li>`).join('');
+    ul.innerHTML = list.map((a) => {
+      const me = a.email === state.me.email;
+      return `<li><span>${esc(a.email)}${me ? ' <span class="muted small">(you)</span>' : ''}</span>
+        <select data-role="${esc(a.email)}" ${me ? 'disabled' : ''}>${Object.entries(ROLE_LABEL).map(([v, t]) => `<option value="${v}" ${a.role === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        ${me ? '' : `<button class="btn link" data-remove="${esc(a.email)}">Remove</button>`}</li>`;
+    }).join('');
   } catch (e) { ul.innerHTML = `<li class="muted">${esc(e.message)}</li>`; }
 }
 $('#a-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const email = $('#a-email').value.trim().toLowerCase();
-  try { await api.upsertAccess(email, $('#a-admin').checked); $('#a-email').value = ''; $('#a-admin').checked = false; toast(`${email} can now log in`); renderAccess(); }
-  catch (err) { toast('Could not approve: ' + err.message, 5000); }
+  const email = $('#a-email').value.trim().toLowerCase(), role = $('#a-role').value;
+  try { await api.upsertAccess(email, role); $('#a-email').value = ''; toast(`${email} added as ${ROLE_LABEL[role]}`); renderAccess(); }
+  catch (err) { toast('Could not add: ' + err.message, 5000); }
 });
 $('#a-list').addEventListener('click', async (e) => {
   const rm = e.target.closest('[data-remove]');
   if (rm && confirm(`Remove ${rm.dataset.remove}? They won't be able to open the dashboard.`)) {
-    try { await api.removeAccess(rm.dataset.remove); renderAccess(); } catch (err) { toast(err.message, 5000); }
+    try { await api.removeAccess(rm.dataset.remove); renderAccess(); toast('Access removed'); } catch (err) { toast(err.message, 5000); }
   }
 });
 $('#a-list').addEventListener('change', async (e) => {
-  const cb = e.target.closest('[data-admin]'); if (!cb) return;
-  try { await api.upsertAccess(cb.dataset.admin, cb.checked); } catch (err) { toast(err.message, 5000); renderAccess(); }
+  const sel = e.target.closest('[data-role]'); if (!sel) return;
+  try { await api.upsertAccess(sel.dataset.role, sel.value); toast(`${sel.dataset.role} is now ${ROLE_LABEL[sel.value]}`); } catch (err) { toast(err.message, 5000); renderAccess(); }
 });
 
 $('#btn-logout').onclick = () => api.signOut();

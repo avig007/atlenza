@@ -1,30 +1,32 @@
 # Atlenza Calls
 
-A dashboard for the Atlenza call list. You can see every company, update call outcomes, add new companies, keep call notes, import the Excel list and export to CSV.
+A dashboard for the Atlenza call list. Live at **https://avig007.github.io/atlenza/** once GitHub Pages is on.
 
-**Only approved emails can open it.** Login works through a one-time email link. The data lives in a private Supabase database, never in this repo. The database itself refuses anyone who isn't on the approved list.
+- **Overview:** headline counts, pipeline by stage, companies by priority and by state, and a "Call next" list (due follow-ups first, then the hottest companies not yet called). Click any bar or tile to filter.
+- **Companies:** table or card view, with search and filters for priority, stage and state.
+- **Company profile:** call outcome, what they do, their tenders, the pitch and script, contact details and call notes. Editors can update the stage, follow-up and next step in one click, or edit every field.
+- **Light and dark theme:** use the ☀ / ☾ button. Your choice is remembered.
+- **Export CSV** of whatever is filtered.
 
-Preview with sample data (no login): `https://avig007.github.io/atlenza/?demo`
+The data started from the 4 Dec Excel call list (37 companies). It now lives only in the Supabase database. No Excel is needed, and none is stored in this repo.
 
-## One-time setup (about 10 minutes)
+## Who can see and edit
 
-1. **Create the database.** Go to [supabase.com](https://supabase.com) and create a free project. Pick the Mumbai region.
-2. **Run the setup script.** Open `supabase/setup.sql` and change `YOUR_EMAIL_HERE` at the bottom to your email. In Supabase, open **SQL Editor**, paste the whole file and click **Run**.
-3. **Connect the site.** In Supabase, go to **Project Settings → API** and copy the **Project URL** and the **anon public** key. Paste them into `config.js` in this repo (you can edit it on GitHub).
-4. **Allow the login link back to the site.** In Supabase, go to **Authentication → URL Configuration**:
-   - Set **Site URL** to `https://avig007.github.io/atlenza/`
-   - Add the same address under **Redirect URLs**
-5. **Log in and load the data.** Open `https://avig007.github.io/atlenza/`, log in with your email, click **Import Excel** and pick the call-list file. Rows that are already there (same phone or email) are skipped, so you can re-import updated lists safely.
-6. **Approve your team.** Click **Access**, add each person's email, and tick **Admin** for anyone who should be able to approve others or delete rows.
+Only emails that an admin approves can log in. They get a one-time login link by email. The admin manages this from the **Access** button.
 
-## How access works
+| Role | Can do |
+|---|---|
+| Viewer | See everything. Can't change anything. |
+| Editor | See, edit, add companies, write call notes. |
+| Admin | Everything an editor can, plus manage access and delete companies. |
 
-- `approved_emails` is the list. Sign-ups from any other email are blocked inside the database.
-- Every table has row-level security, so only logged-in, approved emails can read or change data.
-- Removing someone from **Access** cuts them off straight away, even if they're still logged in.
-- The anon key in `config.js` is meant to be public. It can do nothing without an approved login.
-- `.gitignore` blocks `.xlsx` and `.csv` files, so the call list can't be committed by mistake.
+The database enforces these rules itself, so they can't be skipped from the browser. Any other email is refused at sign-up. There must always be at least one admin.
 
-## Supabase free-plan email limit
+## One-time settings
 
-Supabase's built-in email sender is rate-limited to a few login emails per hour. That's fine for a small team. If you need more, add your own SMTP sender in **Authentication → SMTP Settings**.
+1. **GitHub:** Settings → Pages → Deploy from a branch → `main`, `/ (root)`.
+2. **Supabase:** Authentication → URL Configuration. Set **Site URL** to `https://avig007.github.io/atlenza/` and add it under **Redirect URLs**.
+
+Preview with sample data and no login: `?demo` (admin), `?demo=editor` or `?demo=viewer`.
+
+Supabase's free email sender only allows a few login emails per hour. For more, add an SMTP sender under Authentication → SMTP Settings.

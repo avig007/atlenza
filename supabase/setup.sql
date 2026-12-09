@@ -126,3 +126,48 @@ on conflict (email) do update set is_admin = true;
 revoke execute on function public.is_admin(), public.is_approved() from public, anon;
 grant execute on function public.is_admin(), public.is_approved() to authenticated;
 revoke execute on function public.only_approved_signup() from public, anon, authenticated;
+
+-- 7. Roles: viewer (read), editor (read + edit), admin (+ manage access, delete)
+alter table public.approved_emails add column if not exists role text not null default 'viewer'
+  check (role in ('viewer','editor','admin'));
+update public.approved_emails set role = 'admin' where is_admin;
+
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.approved_emails
+                 where email = lower(coalesce(auth.jwt() ->> 'email', '')) and role = 'admin');
+$$;
+create or replace function public.can_edit() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.approved_emails
+                 where email = lower(coalesce(auth.jwt() ->> 'email', '')) and role in ('editor','admin'));
+$$;
+revoke execute on function public.can_edit() from public, anon;
+grant execute on function public.can_edit() to authenticated;
+
+drop policy if exists "approved insert" on public.leads;
+drop policy if exists "approved update" on public.leads;
+drop policy if exists "editors insert" on public.leads;
+drop policy if exists "editors update" on public.leads;
+create policy "editors insert" on public.leads for insert to authenticated with check (public.can_edit());
+create policy "editors update" on public.leads for update to authenticated using (public.can_edit()) with check (public.can_edit());
+drop policy if exists "approved add notes" on public.lead_notes;
+drop policy if exists "editors add notes" on public.lead_notes;
+create policy "editors add notes" on public.lead_notes for insert to authenticated with check (public.can_edit());
+
+alter table public.approved_emails drop column if exists is_admin;
+
+create or replace function public.keep_one_admin() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if (tg_op = 'DELETE' and old.role = 'admin') or (tg_op = 'UPDATE' and old.role = 'admin' and new.role <> 'admin') then
+    if (select count(*) from public.approved_emails where role = 'admin' and email <> old.email) = 0 then
+      raise exception 'At least one admin is required';
+    end if;
+  end if;
+  return coalesce(new, old);
+end $$;
+revoke execute on function public.keep_one_admin() from public, anon, authenticated;
+drop trigger if exists keep_one_admin on public.approved_emails;
+create trigger keep_one_admin before update or delete on public.approved_emails
+  for each row execute function public.keep_one_admin();

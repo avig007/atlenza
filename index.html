@@ -5,8 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Atlenza Calls</title>
+<script>
+  // Apply the saved theme before paint, so there is no flash.
+  (function () {
+    var t; try { t = localStorage.getItem('atl-theme'); } catch (e) {}
+    if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = t;
+  })();
+</script>
 <link rel="stylesheet" href="styles.css">
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -15,18 +22,19 @@
 <section id="login" class="screen hidden">
   <div class="login-card">
     <div class="brand"><span class="logo">a</span> Atlenza Calls</div>
-    <p class="muted">Sign in with your approved email. We'll email you a login link.</p>
+    <p class="muted">Sign in with your approved email. We'll send you a login link.</p>
     <form id="login-form">
       <label>Email<input id="login-email" type="email" required autocomplete="email" placeholder="you@company.com"></label>
       <button class="btn primary" type="submit">Send login link</button>
     </form>
     <form id="code-form" class="hidden">
-      <p class="muted">Check your inbox and click the link. Or type the code from the email:</p>
+      <p class="muted">Check your inbox and click the link, or type the code from the email:</p>
       <label>Code<input id="login-code" inputmode="numeric" autocomplete="one-time-code" placeholder="123456"></label>
       <button class="btn primary" type="submit">Sign in</button>
       <button class="btn ghost" type="button" id="login-back">Use another email</button>
     </form>
     <p id="login-msg" class="msg"></p>
+    <button class="btn link theme-btn" type="button" data-theme-toggle>Switch theme</button>
   </div>
 </section>
 
@@ -35,7 +43,7 @@
   <div class="login-card">
     <div class="brand"><span class="logo">a</span> Atlenza Calls</div>
     <h2>Almost there</h2>
-    <p>The database isn't connected yet. Add your Supabase URL and anon key to <code>config.js</code> (see README).</p>
+    <p>The database isn't connected yet. Add your Supabase URL and key to <code>config.js</code>.</p>
     <a class="btn ghost" href="?demo">Preview with sample data</a>
   </div>
 </section>
@@ -45,76 +53,90 @@
   <header class="topbar">
     <div class="brand"><span class="logo">a</span> Atlenza Calls <span id="demo-tag" class="tag hidden">Sample data</span></div>
     <div class="top-actions">
-      <button class="btn primary" id="btn-add">+ Add company</button>
-      <button class="btn ghost" id="btn-import">Import Excel</button>
+      <button class="btn primary hidden" id="btn-add">+ Add company</button>
       <button class="btn ghost" id="btn-export">Export CSV</button>
       <button class="btn ghost hidden" id="btn-access">Access</button>
-      <span class="who" id="who"></span>
+      <button class="btn ghost icon" data-theme-toggle title="Switch light / dark" aria-label="Switch light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
+      <span class="who"><span id="who"></span> <span class="role-chip" id="role"></span></span>
       <button class="btn link" id="btn-logout">Sign out</button>
     </div>
-    <input type="file" id="file-input" accept=".xlsx,.xls,.csv" hidden>
   </header>
 
   <main>
     <div class="kpis" id="kpis"></div>
 
-    <div class="panel">
-      <div class="panel-head"><h3>Pipeline</h3><span class="muted small">Click a stage to filter</span></div>
-      <div class="pipe" id="pipe"></div>
-      <div class="legend" id="legend"></div>
+    <div class="grid-3">
+      <div class="panel">
+        <div class="panel-head"><h3>Pipeline</h3><span class="muted small">Click to filter</span></div>
+        <div class="pipe" id="pipe"></div>
+        <div class="bars" id="stage-bars"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>By priority</h3></div>
+        <div class="bars" id="prio-bars"></div>
+        <div class="panel-head" style="margin-top:6px"><h3>By state</h3></div>
+        <div class="bars" id="state-bars"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Call next</h3><span class="muted small">Due follow-ups, then hottest not-called</span></div>
+        <ul class="next-list" id="next-list"></ul>
+      </div>
     </div>
 
     <div class="filters">
       <input id="f-search" type="search" placeholder="Search name, company, location, tender…">
       <select id="f-priority"><option value="">All priorities</option></select>
       <select id="f-status"><option value="">All stages</option></select>
+      <select id="f-state"><option value="">All states</option></select>
       <select id="f-sort">
         <option value="priority">Sort: priority</option>
         <option value="follow">Sort: follow-up date</option>
         <option value="updated">Sort: recently updated</option>
         <option value="name">Sort: name</option>
       </select>
+      <div class="seg" role="group" aria-label="View">
+        <button class="on" data-view="table">Table</button><button data-view="cards">Cards</button>
+      </div>
       <button class="btn link" id="f-clear">Clear</button>
       <span class="muted small" id="count"></span>
     </div>
 
-    <div class="table-wrap">
+    <div class="table-wrap" id="table-view">
       <table id="tbl">
         <thead><tr>
-          <th>Priority</th><th>Name / company</th><th class="hide-sm">Location</th>
+          <th>Priority</th><th>Name / company</th><th class="hide-sm">State</th>
           <th>Stage</th><th class="hide-sm">Tender to mention</th><th class="hide-sm">Next step</th><th>Follow-up</th>
         </tr></thead>
         <tbody></tbody>
       </table>
-      <p id="empty" class="empty hidden">No companies match. Try clearing filters, or import your Excel call list.</p>
     </div>
+    <div class="cards hidden" id="card-view"></div>
+    <p id="empty" class="empty hidden">No companies match. Try clearing the filters.</p>
   </main>
 </section>
 
-<!-- Drawer: view / edit a company -->
+<!-- Company profile -->
 <div id="drawer-bg" class="drawer-bg hidden"></div>
 <aside id="drawer" class="drawer hidden" aria-modal="true" role="dialog">
   <div class="drawer-head">
-    <div>
+    <div class="d-title-wrap">
+      <div class="d-chips" id="d-chips"></div>
       <h2 id="d-title">Company</h2>
+      <div class="muted" id="d-sub"></div>
       <div class="quick" id="d-quick"></div>
     </div>
     <button class="btn link" id="d-close" aria-label="Close">✕</button>
   </div>
-  <form id="d-form"></form>
-  <div class="notes" id="d-notes-wrap">
-    <h3>Call notes</h3>
-    <div class="note-add">
-      <textarea id="d-note" rows="2" placeholder="What happened on this call?"></textarea>
-      <button class="btn ghost" id="d-note-add" type="button">Add note</button>
-    </div>
-    <ul id="d-notes"></ul>
+  <div class="d-body">
+    <div id="d-view"></div>
+    <form id="d-form" class="hidden"></form>
   </div>
   <div class="drawer-foot">
     <button class="btn danger hidden" id="d-delete" type="button">Delete</button>
     <span class="muted small" id="d-meta"></span>
-    <button class="btn ghost" id="d-cancel" type="button">Cancel</button>
-    <button class="btn primary" id="d-save" type="button">Save</button>
+    <button class="btn ghost hidden" id="d-cancel" type="button">Cancel</button>
+    <button class="btn primary hidden" id="d-save" type="button">Save</button>
+    <button class="btn primary hidden" id="d-edit" type="button">Edit details</button>
   </div>
 </aside>
 
@@ -122,11 +144,15 @@
 <div id="access" class="modal hidden" role="dialog" aria-modal="true">
   <div class="modal-card">
     <div class="drawer-head"><h2>Who can open the dashboard</h2><button class="btn link" id="a-close">✕</button></div>
-    <p class="muted small">Only these emails can log in. Admins can add or remove people.</p>
+    <div class="roles-help">
+      <div><b>Viewer</b><span>Can see everything. Can't change anything.</span></div>
+      <div><b>Editor</b><span>Can see, edit, add companies and write call notes.</span></div>
+      <div><b>Admin</b><span>Editor, plus manages this list and can delete companies.</span></div>
+    </div>
     <form id="a-form" class="row">
       <input id="a-email" type="email" required placeholder="name@company.com">
-      <label class="check"><input type="checkbox" id="a-admin"> Admin</label>
-      <button class="btn primary" type="submit">Approve</button>
+      <select id="a-role"><option value="viewer">Viewer</option><option value="editor">Editor</option><option value="admin">Admin</option></select>
+      <button class="btn primary" type="submit">Give access</button>
     </form>
     <ul id="a-list" class="access-list"></ul>
   </div>

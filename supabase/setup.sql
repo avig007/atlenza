@@ -1,6 +1,6 @@
 -- Atlenza Calls: database setup
 -- Run this once in Supabase: Dashboard -> SQL Editor -> New query -> paste -> Run.
--- STEP 0: replace avijeetgupta02@gmail.com (bottom of this file) with your own email first.
+-- Already applied to the Atlenza Supabase project. Admin: see bottom of file.
 
 -- 1. Who may log in ---------------------------------------------------------
 create table if not exists public.approved_emails (

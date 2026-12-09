@@ -21,9 +21,9 @@
     document.documentElement.dataset.theme = t;
   })();
 </script>
-<link rel="stylesheet" href="styles.css?v=15">
-<script src="vendor/supabase.js?v=15" defer></script>
-<script type="module" src="app.js?v=15"></script>
+<link rel="stylesheet" href="styles.css?v=16">
+<script src="vendor/supabase.js?v=16" defer></script>
+<script type="module" src="app.js?v=16"></script>
 <script>
   // If the app hasn't shown anything after 10 s, say so instead of leaving a blank page.
   setTimeout(function () {
@@ -62,6 +62,11 @@
       <p class="muted small">It can take a minute to arrive. Check your spam folder too. You only need to do this once on each device.</p>
       <button class="btn ghost" type="button" id="resend">Send the link again</button>
       <button class="btn link" type="button" id="login-back">Use another email</button>
+    </div>
+    <div id="confirm-box" class="sent hidden">
+      <div class="sent-icon">🔐</div>
+      <p><b>One more tap.</b> Tap the button to log in.</p>
+      <button class="btn primary" type="button" id="confirm-go">Open the GTM Tracker</button>
     </div>
     <p id="login-msg" class="msg"></p>
     <button class="btn link theme-btn" type="button" data-theme-toggle>Switch theme</button>

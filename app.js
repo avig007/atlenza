@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=15';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=16';
 
 /* ================= constants ================= */
 const STAGES = [
@@ -300,7 +300,33 @@ async function boot() {
   try { api = await supaApi(); } catch (e) { return fail('the login part of the page did not load. Check your internet connection, or turn off ad blockers for this site'); }
   // Run outside the auth callback: calling Supabase inside it can deadlock.
   api.sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' && !state.me) setTimeout(route, 0); });
+  // Email security scanners open links before the person does. The email link only carries a
+  // token here; it is used when a person taps "Open the GTM Tracker", which scanners don't do.
+  const qs = new URLSearchParams(location.search);
+  if (qs.get('token_hash')) return showConfirm(qs.get('token_hash'));
+  const hs = new URLSearchParams(location.hash.slice(1));
+  if (hs.get('error_code') || hs.get('error')) {
+    history.replaceState(null, '', location.pathname);
+    await route();
+    if (!state.me) msg(hs.get('error_code') === 'otp_expired'
+      ? 'That login link was already used or has expired. Links work once. Please send a new one.'
+      : 'Login failed: ' + (hs.get('error_description') || hs.get('error')).replace(/\+/g, ' '), 'err');
+    return;
+  }
   route();
+}
+function showConfirm(tokenHash) {
+  show('#login');
+  $('#login-form').classList.add('hidden'); $('#sent-box').classList.add('hidden'); $('#confirm-box').classList.remove('hidden');
+  $('#confirm-go').onclick = async () => {
+    const b = $('#confirm-go'); b.disabled = true; b.textContent = 'Opening…'; msg('');
+    const { error } = await api.sb.auth.verifyOtp({ token_hash: tokenHash, type: 'email' });
+    history.replaceState(null, '', location.pathname);
+    $('#confirm-box').classList.add('hidden'); $('#login-form').classList.remove('hidden');
+    b.disabled = false; b.textContent = 'Open the GTM Tracker';
+    if (error) return msg('That login link was already used or has expired. Links work once. Please send a new one.', 'err');
+    route();
+  };
 }
 function fail(e) {
   show('#loading');

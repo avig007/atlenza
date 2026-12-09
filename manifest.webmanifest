@@ -1,6 +1,6 @@
 {
-  "name": "Atlenza Calls",
-  "short_name": "Atlenza",
+  "name": "Atlenza GTM Tracker",
+  "short_name": "GTM Tracker",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f6f4fb",

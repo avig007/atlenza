@@ -178,3 +178,6 @@ create trigger keep_one_admin before update or delete on public.approved_emails
 
 -- 9. Structured Atlenza usage (act_* columns, plan) and demo plans (demo_at, demo_by, demo_goal,
 --    demo_items table): see migration "atlenza_usage_and_demo_plans", applied 9 Dec 2026.
+
+-- 10. Web research: website, web_summary, web_sources, tender_fit, tender_keywords, research_note,
+--     researched_at, research_status columns; edge function supabase/functions/research-company.

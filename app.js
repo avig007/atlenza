@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=9';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=10';
 
 /* ================= constants ================= */
 const STAGES = [
@@ -204,6 +204,13 @@ function demoApi() {
     },
     async deleteInteraction(xid) { const i = interactions.findIndex((x) => x.id === xid); if (i >= 0) interactions.splice(i, 1); },
     async listDemoItems() { return structuredClone(demoItems); },
+    async research(lid) {
+      const l = leads.find((x) => x.id === lid); l.research_status = 'running';
+      await new Promise((r) => setTimeout(r, 1200));
+      Object.assign(l, { research_status: 'done', researched_at: new Date().toISOString(), web_summary: l.web_summary || `Sample web summary for ${l.company || l.name}.`,
+        tender_fit: l.tender_fit || 'Sample tender fit: state and PSU works in their field, ₹10 L–₹2 Cr.', tender_keywords: l.tender_keywords || 'sample keyword, another keyword', research_note: 'Sample data.' });
+      return { ok: true, matched: true };
+    },
     async addDemoItems(rows) { rows.forEach((r) => demoItems.push({ done: false, ...r, id: ++did })); },
     async updateDemoItem(xid, patch) { Object.assign(demoItems.find((x) => x.id === xid), patch); },
     async deleteDemoItem(xid) { const i = demoItems.findIndex((x) => x.id === xid); if (i >= 0) demoItems.splice(i, 1); },
@@ -256,6 +263,14 @@ async function supaApi() {
     async addDemoItems(rows) { ok(await sb.from('demo_items').insert(rows)); },
     async updateDemoItem(id, patch) { ok(await sb.from('demo_items').update(patch).eq('id', id)); },
     async deleteDemoItem(id) { ok(await sb.from('demo_items').delete().eq('id', id)); },
+    async research(lead_id) {
+      const { data, error } = await sb.functions.invoke('research-company', { body: { lead_id } });
+      if (error) {
+        let body = null; try { body = await error.context?.json(); } catch (e) {}
+        throw new Error(body?.error || error.message);
+      }
+      return data;
+    },
     async listAccess() { return ok(await sb.from('approved_emails').select('email,role').order('email')); },
     async upsertAccess(email, role) { ok(await sb.from('approved_emails').upsert({ email, role, added_by: state.me.email })); },
     async removeAccess(email) { ok(await sb.from('approved_emails').delete().eq('email', email)); },
@@ -784,7 +799,9 @@ function detailsHtml(l) {
     </div>
 
     <div class="dcard">
-      <h4>From the web</h4>
+      <div class="dhead"><h4>From the web</h4>${canEdit() ? (l.research_status === 'running'
+        ? '<span class="muted small">🔎 Searching the web…</span>'
+        : `<button type="button" class="btn ghost small" id="do-research">🔎 ${l.researched_at ? 'Research again' : 'Research on the web'}</button>`) : ''}</div>
       ${!blank(l.web_summary) ? `<p class="para">${esc(l.web_summary)}</p>` : '<p class="muted small">No public company profile found online yet.</p>'}
       ${sources.length ? `<div class="sources">Sources: ${sources.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(hostOf(u))}</a>`).join(' · ')}</div>` : ''}
       ${!blank(l.research_note) ? `<p class="note">ℹ️ ${esc(l.research_note)}</p>` : ''}
@@ -886,6 +903,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeDra
 $('#btn-add').onclick = () => openDrawer(null);
 
 $('#d-view').addEventListener('click', async (e) => {
+  if (e.target.closest('#do-research')) { runResearch(state.editing); return; }
   const cp = e.target.closest('[data-copy]');
   if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copy); toast(`Copied "${cp.dataset.copy}". Paste it into Atlenza search.`); } catch (err) { toast(cp.dataset.copy); } return; }
   const tb = e.target.closest('[data-tab]');
@@ -966,7 +984,11 @@ $('#d-save').onclick = async () => {
     if (dupe && !confirm(`${dupe.company || dupe.name} already has this phone or email. Add anyway?`)) return;
   }
   const btn = $('#d-save'); btn.disabled = true;
-  try { const saved = await api.saveLead(data); state.editing = { id: saved.id }; await refreshAndRepaint(saved.id); toast('Saved'); }
+  try {
+    const isNew = !data.id;
+    const saved = await api.saveLead(data); state.editing = { id: saved.id }; await refreshAndRepaint(saved.id); toast('Saved');
+    if (isNew && (!blank(saved.company) || (saved.email && !/@(gmail|yahoo|hotmail|outlook|rediffmail)\./i.test(saved.email)))) runResearch(saved);
+  }
   catch (e) { toast('Save failed: ' + e.message, 5000); }
   btn.disabled = false;
 };
@@ -975,6 +997,22 @@ $('#d-delete').onclick = async () => {
   try { await api.deleteLead(l.id); closeDrawer(); await reload(); toast('Deleted'); }
   catch (e) { toast('Delete failed: ' + e.message, 5000); }
 };
+
+/* ================= web research ================= */
+async function runResearch(lead, quiet) {
+  if (!canEdit() || !api.research) return;
+  const name = blank(lead.company) ? lead.name : lead.company;
+  if (!quiet) toast(`Looking up ${name} on the web…`, 4000);
+  const local = leadById(lead.id); if (local) { local.research_status = 'running'; if (state.editing?.id === lead.id && state.tab === 'details') paintDrawer(); }
+  try {
+    const r = await api.research(lead.id);
+    toast(r?.matched ? `Found ${name} online. Details updated.` : `No clear match for ${name} online. Tender fit added from our notes.`, 4500);
+  } catch (e) {
+    toast(e.message === 'not_configured' ? "Web research isn't switched on yet. The admin needs to add the search keys." : `Research failed: ${e.message}`, 6000);
+  }
+  if (local) local.research_status = null;
+  await liveRefresh();
+}
 
 /* ================= export ================= */
 $('#btn-export').onclick = () => {

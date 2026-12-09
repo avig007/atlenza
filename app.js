@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=16';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=17';
 
 /* ================= constants ================= */
 const STAGES = [
@@ -555,7 +555,7 @@ function render() {
       <td><span class="chip ${prioClass(l.priority)}">${esc(shortPrio(l.priority))}</span></td>
       <td><b>${title(l)}</b>${l.website ? ' <span title="Has website">🌐</span>' : ''}<div class="sub">${sub(l)}</div></td>
       <td class="hide-sm"><div class="touch"><b>${esc(l.sector || '')}</b><span>${esc(l._state === 'Not given' ? '' : l._state)}</span></div></td>
-      <td><span class="chip stage" style="background:${stageColor(l.status)}">${esc(l.status)}</span></td>
+      <td><span class="chip stage" style="--c:${stageColor(l.status)}">${esc(l.status)}</span></td>
       <td class="hide-sm small">${esc(shortEmail(l.owner)) || '<span class="muted">—</span>'}</td>
       <td class="hide-sm">${touchHtml(l)}</td>
       <td class="hide-sm">${usageHtml(l)}</td>
@@ -569,7 +569,7 @@ function render() {
       ${l.act_searches != null || l.act_opens != null || l.act_downloads != null ? `<div class="line"><b>On Atlenza:</b> ${[['act_searches', 'searches'], ['act_opens', 'opened'], ['act_downloads', 'downloads']].filter(([k]) => l[k] != null).map(([k, w]) => `${l[k]} ${w}`).join(' · ')}</div>` : ''}
       ${l._ix[0]?.summary ? `<div class="line"><b>Last:</b> ${esc(l._ix[0].summary)}</div>` : ''}
       ${!blank(l.next_step) ? `<div class="line"><b>Next:</b> ${esc(l.next_step)}</div>` : ''}
-      <div class="foot"><span class="chip stage" style="background:${stageColor(l.status)}">${esc(l.status)}</span>
+      <div class="foot"><span class="chip stage" style="--c:${stageColor(l.status)}">${esc(l.status)}</span>
         <span>${l.owner ? esc(shortEmail(l.owner)) + ' · ' : ''}${l._last ? esc(ago(l._last)) : 'never contacted'} ${fuHtml(l)}</span></div></div>`).join('');
   } else {
     renderActivity(new Set(rows.map((l) => l.id)));
@@ -595,7 +595,7 @@ function renderActivity(ids) {
     const l = leadById(x.lead_id) || {};
     return `<li data-id="${x.lead_id}"><span class="t">${esc(fmtTime(x.happened_at))}</span><span class="ico" title="${esc(x.channel)}">${chanIcon(x.channel)}</span>
       <span class="co"><b>${esc(blank(l.company) ? l.name : l.company)}</b><span>${esc(blank(l.company) ? '' : l.name)}</span></span>
-      <span>${x.outcome ? `<span class="chip stage" style="background:${stageColor(x.outcome)}">${esc(x.outcome)}</span>` : `<span class="muted small">${esc(x.channel)}</span>`}</span>
+      <span>${x.outcome ? `<span class="chip stage" style="--c:${stageColor(x.outcome)}">${esc(x.outcome)}</span>` : `<span class="muted small">${esc(x.channel)}</span>`}</span>
       <span class="sum">${esc(x.summary || x.next_step || '')}</span><span class="by">${esc(shortEmail(x.by_email))}</span></li>`;
   }).join('')}</ul></div>`).join('');
 }
@@ -695,7 +695,7 @@ function timelineHtml(l) {
   if (!l._ix.length) return '<p class="muted small">No interactions yet.</p>';
   return `<ul class="timeline">${l._ix.map((x) => `<li style="--c:${x.outcome ? stageColor(x.outcome) : 'var(--line-2)'}">
     <div class="tl-head">${chanIcon(x.channel)} <b>${esc(x.channel)}</b>
-      ${x.outcome ? `<span class="chip stage" style="background:${stageColor(x.outcome)}">${esc(x.outcome)}</span>` : ''}
+      ${x.outcome ? `<span class="chip stage" style="--c:${stageColor(x.outcome)}">${esc(x.outcome)}</span>` : ''}
       <span>${esc(fmtDate(x.happened_at, true))}</span><span>· ${esc(x.by_email || '')}</span>
       ${isAdmin() ? `<button class="btn link small" data-del-ix="${x.id}" title="Delete this entry">Delete</button>` : ''}</div>
     ${(x.summary || x.objection || x.next_step || x.follow_up_at) ? `<div class="tl-body">${x.summary ? `<div>${esc(x.summary)}</div>` : ''}
@@ -811,7 +811,7 @@ function trackerHtml(l) {
       <div class="row">${canEdit() ? '<button type="button" class="btn primary small" id="t-logcall">📞 Log a call</button>' : ''}
       <button type="button" class="btn ghost small" data-tab="interactions">History (${l._touches})</button></div></div>
     <div class="tgrid">
-      ${cell('Stage', `<span class="chip stage" style="background:${stageColor(l.status)}">${esc(l.status)}</span>`)}
+      ${cell('Stage', `<span class="chip stage" style="--c:${stageColor(l.status)}">${esc(l.status)}</span>`)}
       ${cell('Assigned to', esc(l.owner || 'Unassigned'))}
       ${cell('Next follow-up', fu ? esc(fmtDate(l.follow_up_at, true)) + (fuCls === 'overdue' ? ' · overdue' : fuCls === 'due' ? ' · today' : '') : 'Not set', fuCls)}
       ${cell('Last contact', l._last ? `${esc(chanIcon(last.channel))} ${esc(ago(l._last))}${last.by_email ? ' · ' + esc(shortEmail(last.by_email)) : ''}` : 'Never contacted')}
@@ -928,7 +928,7 @@ function paintDrawer() {
   const l = state.editing, isNew = !l.id, editing = state.mode === 'edit';
   $('#d-title').textContent = isNew ? 'Add company' : (blank(l.company) ? l.name : l.company);
   $('#d-sub').textContent = isNew ? 'Fill what you know. You can add more later.' : [blank(l.company) ? '' : l.name, l.sector, l._state !== 'Not given' ? l._state : ''].filter(Boolean).join(' · ');
-  $('#d-chips').innerHTML = isNew ? '' : `<span class="chip ${prioClass(l.priority)}">${esc(l.priority || '—')}</span><span class="chip stage" style="background:${stageColor(l.status)}">${esc(l.status)}</span>`;
+  $('#d-chips').innerHTML = isNew ? '' : `<span class="chip ${prioClass(l.priority)}">${esc(l.priority || '—')}</span><span class="chip stage" style="--c:${stageColor(l.status)}">${esc(l.status)}</span>`;
   const tel = digits(l.phone);
   $('#d-quick').innerHTML = isNew || editing ? '' : [
     tel ? `<a class="btn ghost" href="tel:+91${tel}">📞 Call</a>` : '',
@@ -1103,7 +1103,7 @@ function renderLcResults() {
   $('#lc-results').innerHTML = list.length ? list.map((l) => `<li data-pick="${l.id}">
       <i class="dot" style="background:${stageColor(l.status)}"></i>
       <div class="nm"><b>${esc(blank(l.company) ? l.name : l.company)}</b><span>${esc([blank(l.company) ? '' : l.name, l.phone, l.location && !blank(l.location) ? l.location : ''].filter(Boolean).join(' · '))}</span></div>
-      <span class="chip stage" style="background:${stageColor(l.status)}">${esc(l.status)}</span></li>`).join('')
+      <span class="chip stage" style="--c:${stageColor(l.status)}">${esc(l.status)}</span></li>`).join('')
     : `<li class="empty-row">No company matches "${esc(q)}".</li>`;
   $('#lc-results').previousElementSibling.previousElementSibling.textContent = q.trim() ? 'Matching companies:' : 'Who did you speak to? Search by company, person, phone or email. Recent ones:';
 }

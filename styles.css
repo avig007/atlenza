@@ -462,3 +462,11 @@ td .sub,.touch span{font-size:13px}
 @media (max-width:760px){ .lc-grid{grid-template-columns:1fr} .lc-grid .wide{grid-column:auto} }
 .lc-card > .lc-body{margin:0}
 @media (max-width:760px){ #btn-logcall .lbl{display:none} #btn-logcall{padding:8px 12px} }
+
+/* tracker card */
+.tracker{border-color:var(--orange);background:linear-gradient(135deg,var(--orange-soft),var(--card-2) 60%)}
+.tracker .row{gap:6px}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.tcell{display:flex;flex-direction:column;gap:3px;font-size:14.5px}
+.tcell .k,.tnext .k{font-size:12px;color:var(--muted);font-weight:600}
+.tnext{margin-top:10px;font-size:14.5px;display:flex;flex-direction:column;gap:2px;padding-top:8px;border-top:1px solid var(--line)}

@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=14';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=15';
 
 /* ================= constants ================= */
 const STAGES = [
@@ -679,8 +679,8 @@ function timelineHtml(l) {
   </li>`).join('')}</ul>`;
 }
 const TABS = [
-  { k: 'overview', l: 'Overview' }, { k: 'interactions', l: 'Interactions' }, { k: 'demo', l: 'Demo plan' },
-  { k: 'atlenza', l: 'On Atlenza' }, { k: 'pitch', l: 'Pitch' }, { k: 'details', l: 'Details' },
+  { k: 'details', l: 'Details' }, { k: 'overview', l: 'Overview' }, { k: 'interactions', l: 'Interactions' },
+  { k: 'demo', l: 'Demo plan' }, { k: 'atlenza', l: 'On Atlenza' }, { k: 'pitch', l: 'Pitch' },
 ];
 function usageHtml(l, full) {
   const tiles = USAGE.map((u) => `<div class="stat ${l[u.k] == null ? 'na' : ''}"><div class="n">${l[u.k] ?? '–'}</div><div class="k">${esc(u.l)}</div></div>`).join('');
@@ -775,6 +775,26 @@ function googleUrl(l) {
   return 'https://www.google.com/search?q=' + encodeURIComponent(`"${firm}" ${place} official website`.trim());
 }
 function initials(l) { return String(blank(l.company) ? l.name : l.company).replace(/\(.*?\)/g, '').split(/\s+/).filter((w) => /^[A-Za-z\u0900-\u097F]/.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?'; }
+function trackerHtml(l) {
+  const now = new Date(), fu = l.follow_up_at ? new Date(l.follow_up_at) : null;
+  const fuCls = fu && !CLOSED.has(l.status) ? (fu < now ? 'overdue' : fu <= endOfToday() ? 'due' : '') : '';
+  const last = l._ix[0];
+  const cell = (k, v, cls = '') => `<div class="tcell"><span class="k">${esc(k)}</span><span class="${cls}">${v}</span></div>`;
+  return `<div class="dcard tracker">
+    <div class="dhead"><h4>Tracker</h4>
+      <div class="row">${canEdit() ? '<button type="button" class="btn primary small" id="t-logcall">📞 Log a call</button>' : ''}
+      <button type="button" class="btn ghost small" data-tab="interactions">History (${l._touches})</button></div></div>
+    <div class="tgrid">
+      ${cell('Stage', `<span class="chip stage" style="background:${stageColor(l.status)}">${esc(l.status)}</span>`)}
+      ${cell('Assigned to', esc(l.owner || 'Unassigned'))}
+      ${cell('Next follow-up', fu ? esc(fmtDate(l.follow_up_at, true)) + (fuCls === 'overdue' ? ' · overdue' : fuCls === 'due' ? ' · today' : '') : 'Not set', fuCls)}
+      ${cell('Last contact', l._last ? `${esc(chanIcon(last.channel))} ${esc(ago(l._last))}${last.by_email ? ' · ' + esc(shortEmail(last.by_email)) : ''}` : 'Never contacted')}
+      ${l.demo_at ? cell('Demo', '🖥️ ' + esc(fmtDate(l.demo_at, true))) : ''}
+    </div>
+    ${!blank(l.next_step) ? `<div class="tnext"><span class="k">Next step</span>${esc(l.next_step)}</div>` : ''}
+    ${last?.summary ? `<div class="tnext"><span class="k">Last time</span>${esc(last.summary)}</div>` : ''}
+  </div>`;
+}
 function detailsHtml(l) {
   const tel = digits(l.phone), site = l.website && safeUrl(l.website);
   const row = (icon, label, value, actions = '') => blank(value) ? '' : `<div class="drow"><span class="di">${icon}</span><div class="dv"><span class="k">${esc(label)}</span><span>${esc(value)}</span></div>${actions}</div>`;
@@ -789,6 +809,8 @@ function detailsHtml(l) {
       </div>
       ${site ? `<a class="btn ghost" href="${esc(site)}" target="_blank" rel="noopener">🌐 ${esc(hostOf(site))}</a>` : ''}
     </div>
+
+    ${trackerHtml(l)}
 
     <div class="dgrid">
       <div class="dcard">
@@ -901,7 +923,7 @@ function openDrawer(lead) {
   if (!lead && !canEdit()) return;
   state.editing = lead ? lead : { status: 'Not called', priority: 'Good fit', owner: state.me.email, source: 'Atlenza sign-up', _ix: [], _touches: 0 };
   state.mode = lead ? 'view' : 'edit';
-  state.tab = lead && lead.status === 'Demo booked' && lead._demo?.length ? 'demo' : 'overview';
+  state.tab = 'details';
   paintDrawer();
   $('#drawer').classList.remove('hidden'); $('#drawer-bg').classList.remove('hidden');
 }
@@ -919,6 +941,7 @@ $('#btn-add').onclick = () => openDrawer(null);
 
 $('#d-view').addEventListener('click', async (e) => {
   if (e.target.closest('#do-research')) { runResearch(state.editing); return; }
+  if (e.target.closest('#t-logcall')) { const l = state.editing; openLogCall(); lcPick(l); return; }
   const cp = e.target.closest('[data-copy]');
   if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copy); toast(`Copied "${cp.dataset.copy}". Paste it into Atlenza search.`); } catch (err) { toast(cp.dataset.copy); } return; }
   const tb = e.target.closest('[data-tab]');
@@ -1126,6 +1149,7 @@ $('#lc-form').addEventListener('submit', async (e) => {
     });
     closeLogCall();
     await reload();
+    if (state.editing?.id && !$('#drawer').classList.contains('hidden')) { const fresh = leadById(state.editing.id); if (fresh) { state.editing = fresh; paintDrawer(); } }
     const name = blank(lead.company) ? lead.name : lead.company;
     toast(`Call logged for ${name}.`);
     if (lc.isNew) runResearch(lead, true);

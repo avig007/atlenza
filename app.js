@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=5';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=7';
 
 /* ================= constants ================= */
 const STAGES = [
@@ -397,6 +397,7 @@ function filtered() {
     follow: (a, b) => (a.follow_up_at ? +new Date(a.follow_up_at) : Infinity) - (b.follow_up_at ? +new Date(b.follow_up_at) : Infinity) || a.id - b.id,
     last: (a, b) => (b._last ? +new Date(b._last) : 0) - (a._last ? +new Date(a._last) : 0) || a.id - b.id,
     name: (a, b) => String(a.company || a.name).localeCompare(String(b.company || b.name)),
+    new: (a, b) => String(b.created_at || b.updated_at || '').localeCompare(String(a.created_at || a.updated_at || '')) || b.id - a.id,
   }[state.sort];
   return state.leads.filter(matches).sort(by);
 }
@@ -415,23 +416,7 @@ function render() {
   $('#kpis').innerHTML = KPIS.map((k) => `<button class="kpi ${k.alert ? 'alert' : ''} ${F.kpi === k.k ? 'on' : ''}" data-kpi="${k.k}">
       <div class="v">${L.filter(k.f).length}</div><div class="l">${k.l}</div></button>`).join('');
 
-  const total = L.length || 1;
-  const stages = STAGES.map((s) => ({ ...s, n: L.filter((l) => l.status === s.k).length }));
-  $('#pipe').innerHTML = stages.filter((s) => s.n).map((s) => `<span title="${esc(s.k)}: ${s.n}" data-stage="${esc(s.k)}" style="flex:${s.n / total};background:${s.c}"></span>`).join('');
-  $('#stage-bars').innerHTML = barsHtml(stages, 'stage', F.status);
-
-  const pc = countBy('priority');
-  $('#prio-bars').innerHTML = barsHtml([...new Set([...PRIORITIES, ...Object.keys(pc)])].filter((p) => pc[p]).map((p) => ({ k: p, n: pc[p] })), 'prio', F.priority, 'var(--accent)');
-  const sc = countBy((l) => l.sector || 'Other');
-  $('#sector-bars').innerHTML = barsHtml(Object.entries(sc).map(([k, n]) => ({ k, n })).sort((a, b) => b.n - a.n), 'sector', F.sector, 'var(--s-demodone)');
-  const st = countBy('_state');
-  $('#state-bars').innerHTML = barsHtml(Object.entries(st).map(([k, n]) => ({ k, n })).sort((a, b) => (a.k === 'Not given') - (b.k === 'Not given') || b.n - a.n).slice(0, 8), 'st', F.state, 'var(--s-interested)');
-  const oc = countBy((l) => l.owner || '(unassigned)');
-  const ixBy = {}; state.interactions.forEach((x) => { ixBy[x.by_email] = (ixBy[x.by_email] || 0) + 1; });
-  $('#owner-bars').innerHTML = barsHtml(Object.entries(oc).map(([k, n]) => ({ k, n, label: k === '(unassigned)' ? 'Unassigned' : k, extra: k === '(unassigned)' ? n : `${n} · ${ixBy[k] || 0}` }))
-    .sort((a, b) => (a.k === '(unassigned)') - (b.k === '(unassigned)') || b.n - a.n), 'owner', F.owner, 'var(--s-won)');
-
-  renderNext();
+  renderStrip();
 
   const rows = filtered();
   const eod = endOfToday(), now = new Date();
@@ -500,25 +485,37 @@ function renderActivity(ids) {
   }).join('')}</ul></div>`).join('');
 }
 
-function renderNext() {
-  const score = (l) => {
-    if (CLOSED.has(l.status)) return 99;
-    if (isDue(l)) return 0;
-    if (l.status === 'Demo booked') return 1;
-    if (['Call back', 'No answer', 'Interested', 'Demo done'].includes(l.status)) return 2;
-    if (l.status === 'Not called') return 3 + prioRank(l.priority);
-    return 20;
-  };
-  const list = state.leads.filter((l) => score(l) < 20)
-    .sort((a, b) => score(a) - score(b) || (a.follow_up_at ? +new Date(a.follow_up_at) : Infinity) - (b.follow_up_at ? +new Date(b.follow_up_at) : Infinity) || a.id - b.id)
-    .slice(0, 12);
-  const now = new Date();
-  $('#next-list').innerHTML = list.length ? list.map((l) => {
-    const when = l.status === 'Demo booked' && l.demo_at ? `<span>🖥️ ${esc(fmtDate(l.demo_at, true))}</span>` : l.follow_up_at ? `<span class="${isDue(l) ? (new Date(l.follow_up_at) < now ? 'overdue' : 'due') : ''}">${esc(fmtDate(l.follow_up_at, true))}</span>` : `<span class="chip ${prioClass(l.priority)}">${esc(shortPrio(l.priority))}</span>`;
-    const why = !blank(l.next_step) ? l.next_step : l.tender_to_mention || l.what_they_do || '';
-    return `<li data-id="${l.id}"><i class="dot" style="background:${stageColor(l.status)}" title="${esc(l.status)}"></i>
-      <div class="nm"><b>${esc(blank(l.company) ? l.name : l.company)}</b><span>${esc(l.status)}${l.owner ? ' · ' + esc(shortEmail(l.owner)) : ''} · ${esc(why)}</span></div><div class="when">${when}</div></li>`;
-  }).join('') : '<li class="muted">Nothing waiting.</li>';
+function renderStrip() {
+  const now = new Date(), eod = endOfToday(), sod = new Date(); sod.setHours(0, 0, 0, 0);
+  const nm = (l) => `<span class="nm">${esc(blank(l.company) ? l.name : l.company)} <span>· ${esc(l.status)}${l.owner ? ' · ' + esc(shortEmail(l.owner)) : ''}</span></span>`;
+  const row = (l, when) => `<li data-id="${l.id}"><i class="dot" style="background:${stageColor(l.status)}"></i>${nm(l)}<span class="when">${when}</span></li>`;
+  const none = (t) => `<li class="empty-row">${t}</li>`;
+
+  // Next calls: scheduled follow-ups (overdue first), then hottest companies not called yet
+  const open = state.leads.filter((l) => !CLOSED.has(l.status));
+  const scheduled = open.filter((l) => l.follow_up_at).sort((a, b) => new Date(a.follow_up_at) - new Date(b.follow_up_at));
+  const fresh = open.filter((l) => !l.follow_up_at && l.status === 'Not called').sort((a, b) => prioRank(a.priority) - prioRank(b.priority) || a.id - b.id);
+  const calls = [...scheduled, ...fresh].slice(0, 5);
+  $('#next-calls').innerHTML = calls.map((l) => {
+    if (!l.follow_up_at) return row(l, `<span class="chip ${prioClass(l.priority)}">${esc(shortPrio(l.priority))}</span>`);
+    const d = new Date(l.follow_up_at), cls = d < now ? 'overdue' : d <= eod ? 'due' : '';
+    return row(l, `<span class="${cls}">${esc(d < now ? 'Overdue · ' : '')}${esc(fmtDate(l.follow_up_at, true))}</span>`);
+  }).join('') || none('No calls waiting.');
+
+  // Next demos: booked demos by date (missed ones first), then booked without a date
+  const demos = state.leads.filter((l) => l.status === 'Demo booked' || (l.demo_at && new Date(l.demo_at) >= sod && !CLOSED.has(l.status)));
+  const dated = demos.filter((l) => l.demo_at).sort((a, b) => new Date(a.demo_at) - new Date(b.demo_at));
+  const undated = demos.filter((l) => !l.demo_at);
+  $('#next-demos').innerHTML = [...dated, ...undated].slice(0, 5).map((l) => {
+    if (!l.demo_at) return row(l, '<span class="muted">Date not set</span>');
+    const d = new Date(l.demo_at), past = d < sod;
+    const ready = l._demo.length ? ` · ${l._demo.filter((x) => x.done).length}/${l._demo.length}` : '';
+    return row(l, `<span class="${past ? 'overdue' : d <= eod ? 'due' : ''}">${past ? 'Log outcome · ' : ''}${esc(fmtDate(l.demo_at, true))}${ready}</span>`);
+  }).join('') || none('No demos booked.');
+
+  // Newly added companies
+  const added = [...state.leads].sort((a, b) => String(b.created_at || b.updated_at || '').localeCompare(String(a.created_at || a.updated_at || '')) || b.id - a.id).slice(0, 5);
+  $('#new-companies').innerHTML = added.map((l) => row(l, `<span class="muted">${esc(ago(l.created_at || l.updated_at))}</span>`)).join('') || none('No companies yet.');
 }
 
 /* filters + clicks */
@@ -534,9 +531,17 @@ function setView(v) { state.view = v; document.querySelectorAll('.seg button').f
 document.querySelector('.seg').addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (!b) return; setView(b.dataset.view); render(); });
 $('#kpis').addEventListener('click', (e) => { const b = e.target.closest('[data-kpi]'); if (!b) return; state.filter.kpi = state.filter.kpi === b.dataset.kpi || b.dataset.kpi === 'all' ? '' : b.dataset.kpi; render(); });
 function toggleFilter(key, sel, val) { state.filter[key] = state.filter[key] === val ? '' : val; $(sel).value = state.filter[key]; render(); }
-document.querySelector('.grid-2').addEventListener('click', (e) => {
-  const map = [['stage', 'status', '#f-status'], ['prio', 'priority', '#f-priority'], ['sector', 'sector', '#f-sector'], ['st', 'state', '#f-state'], ['owner', 'owner', '#f-owner']];
-  for (const [attr, key, sel] of map) { const el = e.target.closest(`[data-${attr}]`); if (el) return toggleFilter(key, sel, el.dataset[attr]); }
+document.querySelector('.strip').addEventListener('click', (e) => {
+  const more = e.target.closest('[data-more]');
+  if (more) {
+    $('#f-clear').click();
+    if (more.dataset.more === 'calls') { state.sort = 'follow'; }
+    if (more.dataset.more === 'demos') { state.filter.status = 'Demo booked'; $('#f-status').value = 'Demo booked'; state.sort = 'follow'; }
+    if (more.dataset.more === 'new') { state.sort = 'new'; }
+    $('#f-sort').value = state.sort; setView(innerWidth < 760 ? 'cards' : 'table'); render();
+    document.querySelector('.filters').scrollIntoView({ behavior: 'smooth' });
+    return;
+  }
   const li = e.target.closest('li[data-id]'); if (li) openDrawer(leadById(+li.dataset.id));
 });
 const openFrom = (e) => { const el = e.target.closest('[data-id]'); if (el) openDrawer(leadById(+el.dataset.id)); };

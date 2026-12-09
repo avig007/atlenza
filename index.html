@@ -13,8 +13,8 @@
     document.documentElement.dataset.theme = t;
   })();
 </script>
-<link rel="stylesheet" href="styles.css?v=6">
-<script type="module" src="app.js?v=6"></script>
+<link rel="stylesheet" href="styles.css?v=7">
+<script type="module" src="app.js?v=7"></script>
 <script>
   // If the app hasn't shown anything after 10 s, say so instead of leaving a blank page.
   setTimeout(function () {
@@ -86,28 +86,10 @@
   <main>
     <div class="kpis" id="kpis"></div>
 
-    <div class="grid-2">
-      <div class="panel">
-        <div class="panel-head"><h3>Pipeline</h3><span class="muted small">Click any bar to filter</span></div>
-        <div class="pipe" id="pipe"></div>
-        <div class="bars" id="stage-bars"></div>
-      </div>
-      <div class="panel">
-        <div class="panel-head"><h3>Call next</h3><span class="muted small">Due follow-ups first, then the hottest not called</span></div>
-        <ul class="next-list" id="next-list"></ul>
-      </div>
-      <div class="panel">
-        <div class="panel-head"><h3>By sector</h3></div>
-        <div class="bars" id="sector-bars"></div>
-        <div class="panel-head" style="margin-top:6px"><h3>By state</h3></div>
-        <div class="bars" id="state-bars"></div>
-      </div>
-      <div class="panel">
-        <div class="panel-head"><h3>By priority</h3></div>
-        <div class="bars" id="prio-bars"></div>
-        <div class="panel-head" style="margin-top:6px"><h3>By caller</h3><span class="muted small">Companies assigned · interactions logged</span></div>
-        <div class="bars" id="owner-bars"></div>
-      </div>
+    <div class="strip">
+      <div class="mini"><div class="mini-head"><h3>📞 Next calls</h3><button class="btn link small" data-more="calls">See all</button></div><ul id="next-calls"></ul></div>
+      <div class="mini"><div class="mini-head"><h3>🖥️ Next demos</h3><button class="btn link small" data-more="demos">See all</button></div><ul id="next-demos"></ul></div>
+      <div class="mini"><div class="mini-head"><h3>🆕 Newly added</h3><button class="btn link small" data-more="new">See all</button></div><ul id="new-companies"></ul></div>
     </div>
 
     <div class="filters">
@@ -122,6 +104,7 @@
         <option value="follow">Sort: follow-up date</option>
         <option value="last">Sort: last contact</option>
         <option value="name">Sort: name</option>
+        <option value="new">Sort: newest added</option>
       </select>
       <div class="seg" role="group" aria-label="View">
         <button class="on" data-view="table">Table</button><button data-view="cards">Cards</button><button data-view="activity">Activity</button>

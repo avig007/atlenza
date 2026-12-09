@@ -275,3 +275,21 @@ fieldset .full{grid-column:1/-1}
 .demo-add .sm{width:120px}
 .demo-add .md{flex:1 1 140px;width:auto}
 @media (max-width:760px){ .stats{grid-template-columns:repeat(3,1fr)} .demo-head{grid-template-columns:1fr} .demo-head .wide{grid-column:auto} }
+
+/* compact top strip */
+.kpis{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.kpi{padding:8px 12px;box-shadow:none;border:1px solid var(--line)}
+.kpi .v{font-size:20px}
+.strip{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.mini{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;min-width:0}
+.mini-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.mini-head h3{font-size:13px}
+.mini ul{list-style:none;margin:0;padding:0}
+.mini li{display:flex;align-items:center;gap:8px;padding:6px 4px;border-top:1px solid var(--line);cursor:pointer;font-size:13px;min-width:0}
+.mini li:first-child{border-top:0}
+.mini li:hover{background:var(--card-2)}
+.mini li .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini li .nm span{color:var(--muted);font-size:12px}
+.mini li .when{font-size:12px;font-weight:700;white-space:nowrap}
+.mini li.empty-row{cursor:default;color:var(--muted);font-size:12px}
+@media (max-width:900px){ .strip{grid-template-columns:1fr} }

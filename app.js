@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=11';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=12';
 
 /* ================= constants ================= */
 const STAGES = [
@@ -207,9 +207,8 @@ function demoApi() {
     async research(lid) {
       const l = leads.find((x) => x.id === lid); l.research_status = 'running';
       await new Promise((r) => setTimeout(r, 1200));
-      Object.assign(l, { research_status: 'done', researched_at: new Date().toISOString(), web_summary: l.web_summary || `Sample web summary for ${l.company || l.name}.`,
-        tender_fit: l.tender_fit || 'Sample tender fit: state and PSU works in their field, ₹10 L–₹2 Cr.', tender_keywords: l.tender_keywords || 'sample keyword, another keyword', research_note: 'Sample data.' });
-      return { ok: true, matched: true };
+      Object.assign(l, { research_status: 'done', researched_at: new Date().toISOString(), website: l.website || 'https://example.com', research_note: 'Sample data.' });
+      return { ok: true, found: true, website: l.website };
     },
     async addDemoItems(rows) { rows.forEach((r) => demoItems.push({ done: false, ...r, id: ++did })); },
     async updateDemoItem(xid, patch) { Object.assign(demoItems.find((x) => x.id === xid), patch); },
@@ -806,8 +805,8 @@ function detailsHtml(l) {
 
     <div class="dcard">
       <div class="dhead"><h4>From the web</h4>${canEdit() ? (l.research_status === 'running'
-        ? '<span class="muted small">🔎 Searching the web…</span>'
-        : `<button type="button" class="btn ghost small" id="do-research">🔎 ${l.researched_at ? 'Research again' : 'Research on the web'}</button>`) : ''}</div>
+        ? '<span class="muted small">🔎 Looking for their website…</span>'
+        : `<button type="button" class="btn ghost small" id="do-research">🔎 ${l.website ? 'Check website again' : 'Find website'}</button>`) : ''}</div>
       ${!blank(l.web_summary) ? `<p class="para">${esc(l.web_summary)}</p>` : '<p class="muted small">No public company profile found online yet.</p>'}
       ${sources.length ? `<div class="sources">Sources: ${sources.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(hostOf(u))}</a>`).join(' · ')}</div>` : ''}
       ${!blank(l.research_note) ? `<p class="note">ℹ️ ${esc(l.research_note)}</p>` : ''}
@@ -1008,13 +1007,13 @@ $('#d-delete').onclick = async () => {
 async function runResearch(lead, quiet) {
   if (!canEdit() || !api.research) return;
   const name = blank(lead.company) ? lead.name : lead.company;
-  if (!quiet) toast(`Looking up ${name} on the web…`, 4000);
+  if (!quiet) toast(`Looking for ${name}'s website…`, 4000);
   const local = leadById(lead.id); if (local) { local.research_status = 'running'; if (state.editing?.id === lead.id && state.tab === 'details') paintDrawer(); }
   try {
     const r = await api.research(lead.id);
-    toast(r?.matched ? `Found ${name} online. Details updated.` : `No clear match for ${name} online. Tender fit added from our notes.`, 4500);
+    toast(r?.found ? `Found ${name}'s website: ${hostOf(r.website)}` : `No website found for ${name}. You can add it by hand in Edit details.`, 5000);
   } catch (e) {
-    toast(e.message === 'not_configured' ? "Web research isn't switched on yet. The admin needs to add the search keys." : `Research failed: ${e.message}`, 6000);
+    toast(`Website check failed: ${e.message}`, 6000);
   }
   if (local) local.research_status = null;
   await liveRefresh();

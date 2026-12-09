@@ -441,3 +441,24 @@ td .sub,.touch span{font-size:13px}
 .gsearch{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .site-form{display:flex;gap:6px;flex:1 1 280px}
 .site-form input{flex:1;min-width:0;padding:7px 10px;font-size:14px}
+
+/* log a call */
+.lc-card{width:min(620px,100%)}
+.lc-body{display:flex;flex-direction:column;gap:10px;padding:14px 20px 4px}
+.lc-body p{margin:0}
+.lc-results{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:45vh;overflow:auto}
+.lc-results li{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.lc-results li:hover{border-color:var(--accent);background:var(--card-2)}
+.lc-results .nm{flex:1;min-width:0}
+.lc-results .nm b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lc-results .nm span{font-size:13px;color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lc-results .empty-row{cursor:default;color:var(--muted);font-size:13px}
+.lc-new{align-self:flex-start}
+.lc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lc-grid .wide{grid-column:1/-1}
+.lc-picked{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--accent);background:var(--accent-soft);border-radius:12px}
+.lc-actions{display:flex;justify-content:space-between;align-items:center;padding:4px 0 8px}
+#lc-newfields{padding:10px;border:1px dashed var(--line-2);border-radius:12px}
+@media (max-width:760px){ .lc-grid{grid-template-columns:1fr} .lc-grid .wide{grid-column:auto} }
+.lc-card > .lc-body{margin:0}
+@media (max-width:760px){ #btn-logcall .lbl{display:none} #btn-logcall{padding:8px 12px} }

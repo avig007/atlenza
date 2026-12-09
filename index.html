@@ -21,9 +21,9 @@
     document.documentElement.dataset.theme = t;
   })();
 </script>
-<link rel="stylesheet" href="styles.css?v=13">
-<script src="vendor/supabase.js?v=13" defer></script>
-<script type="module" src="app.js?v=13"></script>
+<link rel="stylesheet" href="styles.css?v=14">
+<script src="vendor/supabase.js?v=14" defer></script>
+<script type="module" src="app.js?v=14"></script>
 <script>
   // If the app hasn't shown anything after 10 s, say so instead of leaving a blank page.
   setTimeout(function () {
@@ -84,7 +84,8 @@
     <div class="brand"><img class="logo" src="logo.png" alt=""><span class="brand-name">Atlenza <b>Calls</b></span> <span id="demo-tag" class="tag hidden">Sample data</span>
       <span class="live" id="live" title="Changes by your team show up here automatically"><i></i>Live</span></div>
     <div class="top-actions">
-      <button class="btn primary hidden" id="btn-add"><span class="plus">+</span><span class="lbl"> Add company</span></button>
+      <button class="btn primary hidden" id="btn-logcall"><span class="plus">📞</span><span class="lbl"> Log a call</span></button>
+      <button class="btn ghost hidden" id="btn-add"><span class="plus">+</span><span class="lbl"> Add company</span></button>
       <button class="btn ghost icon" data-theme-toggle title="Switch light / dark" aria-label="Switch light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
       <button class="btn ghost icon menu-btn" id="menu-btn" aria-label="Menu">⋯</button>
       <div class="menu" id="menu">
@@ -170,6 +171,43 @@
 </aside>
 
 <!-- Access manager (admins) -->
+<!-- Log a call -->
+<div id="logcall" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-card lc-card">
+    <div class="drawer-head"><h2 id="lc-title">Log a call</h2><button class="btn link" id="lc-close" aria-label="Close">✕</button></div>
+    <div id="lc-step1" class="lc-body">
+      <p class="muted small">Who did you speak to? Search by company, person, phone or email.</p>
+      <input id="lc-search" type="search" placeholder="e.g. Oasis, Piyush, 98765…" autocomplete="off">
+      <ul id="lc-results" class="lc-results"></ul>
+      <button class="btn ghost lc-new" id="lc-new" type="button">+ It's a new company</button>
+    </div>
+    <form id="lc-form" class="lc-body hidden">
+      <div id="lc-who"></div>
+      <div id="lc-newfields" class="lc-grid hidden">
+        <label>Company / firm<input id="lc-company" placeholder="Firm name"></label>
+        <label>Contact person *<input id="lc-name" placeholder="Who you spoke to"></label>
+        <label>Phone<input id="lc-phone" type="tel" placeholder="+91…"></label>
+        <label>Email<input id="lc-email" type="email" placeholder="name@company.com"></label>
+        <label class="wide">Location<input id="lc-location" placeholder="City, State"></label>
+      </div>
+      <div class="chan" id="lc-chan"></div>
+      <div class="lc-grid">
+        <label>When<input id="lc-when" type="datetime-local"></label>
+        <label>Outcome / stage<select id="lc-outcome"></select></label>
+        <label class="wide">What happened *<textarea id="lc-summary" rows="3" required placeholder="e.g. Interested in fit checks, wants a demo on Monday"></textarea></label>
+        <label>Objection (their words)<input id="lc-objection" placeholder="Optional"></label>
+        <label>Next step<input id="lc-next" placeholder="e.g. Demo Mon 11 am"></label>
+        <label>Next follow-up<input id="lc-follow" type="datetime-local"></label>
+        <label>Assigned to<select id="lc-owner"></select></label>
+      </div>
+      <div class="lc-actions">
+        <button class="btn link" type="button" id="lc-back">← Change company</button>
+        <button class="btn primary" type="submit">Save call</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <div id="access" class="modal hidden" role="dialog" aria-modal="true">
   <div class="modal-card">
     <div class="drawer-head"><h2>Who can open the dashboard</h2><button class="btn link" id="a-close">✕</button></div>

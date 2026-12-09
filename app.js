@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=13';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=14';
 
 /* ================= constants ================= */
 const STAGES = [
@@ -365,6 +365,7 @@ async function enterApp(me) {
   $('#role').textContent = ROLE_LABEL[me.role] || me.role;
   $('#btn-access').classList.toggle('hidden', !isAdmin());
   $('#btn-add').classList.toggle('hidden', !canEdit());
+  $('#btn-logcall').classList.toggle('hidden', !canEdit());
   show('#app');
   if (innerWidth < 760) setView('cards');
   if (location.hash.includes('access_token')) history.replaceState(null, '', location.pathname + location.search);
@@ -392,7 +393,7 @@ async function recheckMe() {
   if (!me || !me.approved) { toast('Your access was removed.'); setTimeout(() => api.signOut(), 1500); return; }
   if (me.role !== state.me.role) {
     state.me = me; $('#role').textContent = ROLE_LABEL[me.role] || me.role;
-    $('#btn-access').classList.toggle('hidden', !isAdmin()); $('#btn-add').classList.toggle('hidden', !canEdit());
+    $('#btn-access').classList.toggle('hidden', !isAdmin()); $('#btn-add').classList.toggle('hidden', !canEdit()); $('#btn-logcall').classList.toggle('hidden', !canEdit());
     toast(`Your access is now ${ROLE_LABEL[me.role]}.`);
   }
 }
@@ -913,7 +914,7 @@ async function refreshAndRepaint(id) {
 $('#d-close').onclick = closeDrawer; $('#drawer-bg').onclick = closeDrawer;
 $('#d-cancel').onclick = () => { if (!state.editing?.id) return closeDrawer(); state.mode = 'view'; paintDrawer(); };
 $('#d-edit').onclick = () => { state.mode = 'edit'; paintDrawer(); };
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeDrawer(); $('#access').classList.add('hidden'); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeDrawer(); $('#access').classList.add('hidden'); closeLogCall(); } });
 $('#btn-add').onclick = () => openDrawer(null);
 
 $('#d-view').addEventListener('click', async (e) => {
@@ -1020,6 +1021,117 @@ $('#d-delete').onclick = async () => {
   try { await api.deleteLead(l.id); closeDrawer(); await reload(); toast('Deleted'); }
   catch (e) { toast('Delete failed: ' + e.message, 5000); }
 };
+
+/* ================= log a call (from anywhere) ================= */
+const lc = { lead: null, isNew: false, channel: 'Call' };
+function openLogCall() {
+  if (!canEdit()) return;
+  lc.lead = null; lc.isNew = false; lc.channel = 'Call';
+  $('#lc-search').value = ''; $('#lc-results').innerHTML = '';
+  $('#lc-step1').classList.remove('hidden'); $('#lc-form').classList.add('hidden');
+  $('#lc-title').textContent = 'Log a call';
+  $('#logcall').classList.remove('hidden');
+  renderLcResults();
+  setTimeout(() => $('#lc-search').focus(), 50);
+}
+function closeLogCall() { $('#logcall').classList.add('hidden'); }
+function lcMatches(q) {
+  const qs = q.trim().toLowerCase(), qd = q.replace(/\D/g, '');
+  if (!qs) return [...state.leads].sort((a, b) => String(b._last || '').localeCompare(String(a._last || ''))).slice(0, 6);
+  const score = (l) => {
+    const c = String(l.company || '').toLowerCase(), n = String(l.name || '').toLowerCase();
+    if (qd.length >= 4 && digits(l.phone).includes(qd.slice(-10))) return 0;
+    if (l.email && l.email.toLowerCase().includes(qs)) return 1;
+    if (c.startsWith(qs) || n.startsWith(qs)) return 2;
+    if (c.includes(qs) || n.includes(qs)) return 3;
+    if (String(l.location || '').toLowerCase().includes(qs)) return 5;
+    return 9;
+  };
+  return state.leads.map((l) => [score(l), l]).filter(([s]) => s < 9).sort((a, b) => a[0] - b[0]).slice(0, 8).map(([, l]) => l);
+}
+function renderLcResults() {
+  const q = $('#lc-search').value, list = lcMatches(q);
+  $('#lc-results').innerHTML = list.length ? list.map((l) => `<li data-pick="${l.id}">
+      <i class="dot" style="background:${stageColor(l.status)}"></i>
+      <div class="nm"><b>${esc(blank(l.company) ? l.name : l.company)}</b><span>${esc([blank(l.company) ? '' : l.name, l.phone, l.location && !blank(l.location) ? l.location : ''].filter(Boolean).join(' · '))}</span></div>
+      <span class="chip stage" style="background:${stageColor(l.status)}">${esc(l.status)}</span></li>`).join('')
+    : `<li class="empty-row">No company matches "${esc(q)}".</li>`;
+  $('#lc-results').previousElementSibling.previousElementSibling.textContent = q.trim() ? 'Matching companies:' : 'Who did you speak to? Search by company, person, phone or email. Recent ones:';
+}
+function lcFillCommon(owner) {
+  $('#lc-chan').innerHTML = CHANNELS.filter((c) => c.k !== 'Note').map((c) => `<button type="button" data-lc-chan="${c.k}" class="${lc.channel === c.k ? 'on' : ''}">${c.i} ${c.k}</button>`).join('');
+  $('#lc-when').value = toLocalInput(new Date());
+  $('#lc-outcome').innerHTML = (lc.isNew ? '' : `<option value="">No change (${esc(lc.lead.status)})</option>`) + STAGES.filter((s) => s.k !== 'Not called').map((s) => `<option>${esc(s.k)}</option>`).join('');
+  if (lc.isNew) $('#lc-outcome').value = 'Call back';
+  $('#lc-owner').innerHTML = '<option value="">Unassigned</option>' + owners().map((o) => `<option ${o === owner ? 'selected' : ''}>${esc(o)}</option>`).join('');
+  ['#lc-summary', '#lc-objection', '#lc-next', '#lc-follow'].forEach((s) => { $(s).value = ''; });
+}
+function lcPick(lead) {
+  lc.lead = lead; lc.isNew = false;
+  $('#lc-title').textContent = 'Log a call';
+  $('#lc-who').innerHTML = `<div class="lc-picked"><i class="dot" style="background:${stageColor(lead.status)}"></i><div><b>${esc(blank(lead.company) ? lead.name : lead.company)}</b><div class="muted small">${esc([blank(lead.company) ? '' : lead.name, lead.phone, lead.status].filter(Boolean).join(' · '))}${lead._touches ? ` · ${lead._touches} earlier interaction${lead._touches > 1 ? 's' : ''}` : ''}</div></div></div>`;
+  $('#lc-newfields').classList.add('hidden');
+  lcFillCommon(lead.owner || state.me.email);
+  $('#lc-step1').classList.add('hidden'); $('#lc-form').classList.remove('hidden');
+  $('#lc-summary').focus();
+}
+function lcNew() {
+  lc.lead = null; lc.isNew = true;
+  const q = $('#lc-search').value.trim();
+  $('#lc-title').textContent = 'Log a call: new company';
+  $('#lc-who').innerHTML = '';
+  ['#lc-company', '#lc-name', '#lc-phone', '#lc-email', '#lc-location'].forEach((s) => { $(s).value = ''; });
+  if (/^[+\d\s-]{6,}$/.test(q)) $('#lc-phone').value = q; else if (q.includes('@')) $('#lc-email').value = q; else $('#lc-company').value = q;
+  $('#lc-newfields').classList.remove('hidden');
+  lcFillCommon(state.me.email);
+  $('#lc-step1').classList.add('hidden'); $('#lc-form').classList.remove('hidden');
+  ($('#lc-company').value ? $('#lc-name') : $('#lc-company')).focus();
+}
+$('#btn-logcall').onclick = openLogCall;
+$('#lc-close').onclick = closeLogCall;
+$('#logcall').addEventListener('click', (e) => {
+  if (e.target.id === 'logcall') return closeLogCall();
+  const pick = e.target.closest('[data-pick]'); if (pick) return lcPick(leadById(+pick.dataset.pick));
+  const ch = e.target.closest('[data-lc-chan]');
+  if (ch) { lc.channel = ch.dataset.lcChan; document.querySelectorAll('[data-lc-chan]').forEach((b) => b.classList.toggle('on', b === ch)); }
+});
+$('#lc-search').addEventListener('input', renderLcResults);
+$('#lc-search').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const first = $('#lc-results [data-pick]'); if (first) lcPick(leadById(+first.dataset.pick)); else lcNew(); } });
+$('#lc-new').onclick = lcNew;
+$('#lc-back').onclick = () => { $('#lc-form').classList.add('hidden'); $('#lc-step1').classList.remove('hidden'); $('#lc-title').textContent = 'Log a call'; renderLcResults(); };
+$('#lc-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const summary = $('#lc-summary').value.trim();
+  if (!summary) return toast('Add a line about what happened.');
+  const btn = e.submitter; btn.disabled = true;
+  try {
+    let lead = lc.lead;
+    const owner = $('#lc-owner').value || null;
+    if (lc.isNew) {
+      const data = { company: $('#lc-company').value.trim() || null, name: $('#lc-name').value.trim(), phone: $('#lc-phone').value.trim() || null,
+        email: $('#lc-email').value.trim() || null, location: $('#lc-location').value.trim() || null,
+        status: 'Not called', priority: 'Good fit', source: 'Inbound call / WhatsApp', owner };
+      if (!data.name) { btn.disabled = false; return toast('Add the contact person\'s name.'); }
+      const dupe = state.leads.find((l) => (digits(data.phone) && digits(l.phone) === digits(data.phone)) || (data.email && l.email && l.email.toLowerCase() === data.email.toLowerCase()));
+      if (dupe && confirm(`${dupe.company || dupe.name} already has this phone or email. Log the call against them instead?`)) { lead = dupe; lc.isNew = false; }
+      else lead = await api.saveLead(data);
+    } else if (owner !== (lead.owner || null)) {
+      await api.saveLead({ id: lead.id, owner });
+    }
+    const when = $('#lc-when').value, fu = $('#lc-follow').value;
+    await api.addInteraction({
+      lead_id: lead.id, channel: lc.channel, happened_at: when ? new Date(when).toISOString() : new Date().toISOString(),
+      outcome: $('#lc-outcome').value || null, summary, objection: $('#lc-objection').value.trim() || null,
+      next_step: $('#lc-next').value.trim() || null, follow_up_at: fu ? new Date(fu).toISOString() : null,
+    });
+    closeLogCall();
+    await reload();
+    const name = blank(lead.company) ? lead.name : lead.company;
+    toast(`Call logged for ${name}.`);
+    if (lc.isNew) runResearch(lead, true);
+  } catch (err) { toast('Could not save: ' + err.message, 5000); }
+  btn.disabled = false;
+});
 
 /* ================= web research ================= */
 async function runResearch(lead, quiet) {

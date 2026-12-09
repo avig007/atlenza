@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=4';
 
 /* ================= constants ================= */
 const STAGES = [
@@ -188,16 +188,26 @@ async function boot() {
   if (DEMO) { api = demoApi(); $('#demo-tag').classList.remove('hidden'); return enterApp(await api.me()); }
   if (!configured) return show('#setup');
   try { api = await supaApi(); } catch (e) { show('#setup'); toast('Could not load the login library. Check your connection.'); return; }
-  api.sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' && !state.me) route(); });
+  // Run outside the auth callback: calling Supabase inside it can deadlock.
+  api.sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' && !state.me) setTimeout(route, 0); });
   route();
 }
+function fail(e) {
+  show('#loading');
+  $('#loading-msg').textContent = 'Could not open the dashboard: ' + (e?.message || e) + '. Please reload the page.';
+}
+let routing = false;
 async function route() {
+  if (routing) return; routing = true;
+  try { await routeInner(); } catch (e) { fail(e); } finally { routing = false; }
+}
+async function routeInner() {
   const me = await api.me().catch(() => null);
   if (!me) return show('#login');
   if (!me.approved) { show('#login'); msg(`${me.email} doesn't have access. Ask the admin to add you.`, 'err'); await api.sb.auth.signOut(); return; }
-  enterApp(me);
+  await enterApp(me);
 }
-function show(id) { ['#login', '#setup', '#app'].forEach((s) => $(s).classList.toggle('hidden', s !== id)); }
+function show(id) { ['#loading', '#login', '#setup', '#app'].forEach((s) => $(s).classList.toggle('hidden', s !== id)); }
 function msg(t, cls = '') { const m = $('#login-msg'); m.textContent = t; m.className = 'msg ' + cls; }
 
 $('#login-form').addEventListener('submit', async (e) => {
@@ -577,4 +587,4 @@ $('#a-list').addEventListener('change', async (e) => {
 });
 
 $('#btn-logout').onclick = () => api.signOut();
-boot();
+boot().catch(fail);

@@ -13,10 +13,29 @@
     document.documentElement.dataset.theme = t;
   })();
 </script>
-<link rel="stylesheet" href="styles.css">
-<script type="module" src="app.js"></script>
+<link rel="stylesheet" href="styles.css?v=4">
+<script type="module" src="app.js?v=4"></script>
+<script>
+  // If the app hasn't shown anything after 10 s, say so instead of leaving a blank page.
+  setTimeout(function () {
+    if (document.querySelector('#loading') && !document.querySelector('#loading').classList.contains('hidden')) {
+      document.querySelector('#loading-msg').textContent = 'This is taking too long. Check your internet connection, or try another browser or turn off ad blockers for this site, then reload.';
+    }
+  }, 10000);
+  window.addEventListener('error', function (e) {
+    var m = document.querySelector('#loading-msg'); if (m) m.textContent = 'Something went wrong: ' + (e.message || 'unknown error') + '. Please reload the page.';
+  });
+</script>
 </head>
 <body>
+
+<!-- Loading -->
+<section id="loading" class="screen">
+  <div class="login-card">
+    <div class="brand"><span class="logo">a</span> Atlenza Calls</div>
+    <p class="muted" id="loading-msg">Loading…</p>
+  </div>
+</section>
 
 <!-- Login -->
 <section id="login" class="screen hidden">

@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=12';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=13';
 
 /* ================= constants ================= */
 const STAGES = [
@@ -768,6 +768,11 @@ function kwChips(l) {
   const kws = kwList(l);
   return kws.length ? `<div class="kw">${kws.map((k) => `<button type="button" class="kw-chip" data-copy="${esc(k)}" title="Copy">${esc(k)}</button>`).join('')}</div>` : '';
 }
+function googleUrl(l) {
+  const firm = String(blank(l.company) ? l.name : l.company).replace(/\(.*?\)/g, '').replace(/firm name not given|not given|: ask|ask/gi, '').trim();
+  const place = blank(l.location) ? (l._state !== 'Not given' ? l._state : '') : l.location;
+  return 'https://www.google.com/search?q=' + encodeURIComponent(`"${firm}" ${place} official website`.trim());
+}
 function initials(l) { return String(blank(l.company) ? l.name : l.company).replace(/\(.*?\)/g, '').split(/\s+/).filter((w) => /^[A-Za-z\u0900-\u097F]/.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?'; }
 function detailsHtml(l) {
   const tel = digits(l.phone), site = l.website && safeUrl(l.website);
@@ -808,6 +813,10 @@ function detailsHtml(l) {
         ? '<span class="muted small">🔎 Looking for their website…</span>'
         : `<button type="button" class="btn ghost small" id="do-research">🔎 ${l.website ? 'Check website again' : 'Find website'}</button>`) : ''}</div>
       ${!blank(l.web_summary) ? `<p class="para">${esc(l.web_summary)}</p>` : '<p class="muted small">No public company profile found online yet.</p>'}
+      <div class="gsearch">
+        <a class="btn ghost small" target="_blank" rel="noopener" href="${esc(googleUrl(l))}">🔍 Search on Google</a>
+        ${canEdit() ? `<form class="site-form" id="site-form"><input id="site-input" type="text" inputmode="url" placeholder="Paste the website you found" value="${esc(l.website || '')}"><button class="btn primary small" type="submit">Save &amp; check</button></form>` : ''}
+      </div>
       ${sources.length ? `<div class="sources">Sources: ${sources.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(hostOf(u))}</a>`).join(' · ')}</div>` : ''}
       ${!blank(l.research_note) ? `<p class="note">ℹ️ ${esc(l.research_note)}</p>` : ''}
       ${l.researched_at ? `<p class="muted small">Researched ${esc(fmtDate(l.researched_at))}</p>` : ''}
@@ -933,6 +942,15 @@ $('#d-view').addEventListener('change', async (e) => {
   try { await api.updateDemoItem(+cb.dataset.done, { done: cb.checked }); await refreshAndRepaint(state.editing.id); } catch (err) { toast(err.message, 5000); cb.checked = !cb.checked; }
 });
 $('#d-view').addEventListener('submit', async (e) => {
+  if (e.target.id === 'site-form') {
+    e.preventDefault();
+    let v = $('#site-input').value.trim();
+    if (v && !/^https?:\/\//i.test(v)) v = 'https://' + v;
+    if (v && !safeUrl(v)) return toast('That does not look like a web address.');
+    try { await api.saveLead({ id: state.editing.id, website: v || null }); toast(v ? 'Website saved. Checking it opens…' : 'Website removed.'); if (v) runResearch({ ...state.editing, website: v }, true); else await liveRefresh(); }
+    catch (err) { toast(err.message, 5000); }
+    return;
+  }
   if (e.target.id === 'demo-add') {
     e.preventDefault();
     const row = { lead_id: state.editing.id, kind: $('#da-kind').value, title: $('#da-title').value.trim(), value: $('#da-value').value.trim() || null,

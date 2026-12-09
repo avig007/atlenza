@@ -437,3 +437,7 @@ td .sub,.touch span{font-size:13px}
 .sent{display:flex;flex-direction:column;gap:10px}
 .sent p{margin:0;line-height:1.5}
 .sent-icon{font-size:34px}
+
+.gsearch{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.site-form{display:flex;gap:6px;flex:1 1 280px}
+.site-form input{flex:1;min-width:0;padding:7px 10px;font-size:14px}

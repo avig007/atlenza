@@ -28,10 +28,13 @@ function nameTokens(company: string): string[] {
     .filter((w) => w && !STOP.has(w));
 }
 
-function candidates(lead: any): { host: string; from: "email" | "name" }[] {
-  const out: { host: string; from: "email" | "name" }[] = [];
+function candidates(lead: any): { host: string; from: "given" | "email" | "name" }[] {
+  const out: { host: string; from: "given" | "email" | "name" }[] = [];
+  if (lead.website) {
+    try { out.push({ host: new URL(/^https?:/i.test(lead.website) ? lead.website : "https://" + lead.website).host.replace(/^www\./, ""), from: "given" }); } catch (_) { /* ignore */ }
+  }
   const domain = String(lead.email || "").split("@")[1]?.toLowerCase();
-  if (domain && !FREE_MAIL.test(domain)) out.push({ host: domain, from: "email" });
+  if (domain && !FREE_MAIL.test(domain) && !out.some((c) => c.host === domain)) out.push({ host: domain, from: "email" });
   const all = String(lead.company || "").replace(/\(.*?\)/g, " ").toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
   const core = nameTokens(lead.company);
   const bases = new Set<string>();
@@ -103,23 +106,27 @@ Deno.serve(async (req) => {
     for (const c of cands) {
       const page = await visit(c.host);
       if (!page) continue;
+      if (c.from === "given") { found = page; how = "Website added by the team and checked that it opens."; break; }
       if (c.from === "email") { found = page; how = "Website found from their email address and checked that it opens."; break; }
       if (tokens.length && tokens.some((w) => page.text.includes(w))) { found = page; how = "Website found from the company name; its page mentions the company."; break; }
     }
     const patch: Record<string, unknown> = { researched_at: new Date().toISOString(), research_status: "done" };
-    if (found) {
+    if (found && lead.website && !how.startsWith("Website added")) {
+      // The team's own website entry did not open; keep it, just note it.
+      patch.research_note = "The website entered could not be opened. Check the address.";
+    } else if (found) {
       patch.website = found.url;
       const about = [found.title, found.desc].filter(Boolean).join(" — ").slice(0, 600);
-      if (about && !lead.web_summary) patch.web_summary = `From their website: ${about}`;
-      patch.web_sources = found.url;
+      if (about && (!lead.web_summary || String(lead.web_summary).startsWith("From their website:"))) patch.web_summary = `From their website: ${about}`;
+      if (!lead.web_sources) patch.web_sources = found.url;
       patch.research_note = how;
     } else {
-      patch.research_note = cands.length
+      patch.research_note = lead.website ? "The website entered could not be opened. Check the address." : cands.length
         ? "No website found from the company name or email. Add it by hand if you know it."
         : "No firm name or business email to look for a website.";
     }
     await admin.from("leads").update(patch).eq("id", lead_id);
-    return json({ ok: true, found: !!found, website: found?.url || null });
+    return json({ ok: true, found: !!patch.website, website: (patch.website as string) || lead.website || null, note: patch.research_note });
   } catch (e) {
     const msg = String((e as Error).message || e);
     await admin.from("leads").update({ research_status: "failed", research_note: `Website check failed: ${msg}` }).eq("id", lead_id);

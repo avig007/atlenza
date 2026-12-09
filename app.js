@@ -21,6 +21,20 @@ const CHANNELS = [
   { k: 'Demo', i: '🖥️' }, { k: 'Meeting', i: '🤝' }, { k: 'Note', i: '📝' },
 ];
 const ROLE_LABEL = { viewer: 'Viewer', editor: 'Editor', admin: 'Admin' };
+const PLANS = ['Free', 'Plus', 'Max', 'Custom'];
+const DEMO_KINDS = [
+  { k: 'Tender', l: 'Tenders to show', i: '📄' },
+  { k: 'Feature', l: 'Atlenza features to demonstrate', i: '✨' },
+  { k: 'Service', l: 'Their services to set up in the profile', i: '🏷️' },
+  { k: 'Other', l: 'Other points', i: '📌' },
+];
+const FEATURE_PRESETS = ['Company profile setup (turnover, works, Udyam)', 'Search filtered by state + value band', 'Plain-English tender summary',
+  'Fit check (eligibility) with page references', 'Documents checklist + one-click download', 'Daily 8 AM list + deadline reminders',
+  'Saved searches', 'AI search by meaning', 'Results and competitor profiles', 'TenderDesk / bid room', 'Atlenza AI (ask the tender papers)', 'Pricing and plans'];
+const USAGE = [
+  { k: 'act_searches', l: 'Searches' }, { k: 'act_opens', l: 'Tenders opened' }, { k: 'act_downloads', l: 'Downloads' },
+  { k: 'act_eligibility', l: 'Eligibility checks' }, { k: 'act_saved_searches', l: 'Saved searches' }, { k: 'act_saved_tenders', l: 'Saved tenders' },
+];
 
 const FIELDS = [
   { sec: 'Company', k: 'company', l: 'Company / firm' },
@@ -30,15 +44,22 @@ const FIELDS = [
   { sec: 'Company', k: 'location', l: 'Location (city, state)' },
   { sec: 'Company', k: 'sector', l: 'Sector', type: 'list', opts: SECTORS },
   { sec: 'Company', k: 'source', l: 'How we found them', type: 'list', opts: SOURCES },
-  { sec: 'Company', k: 'signed_up', l: 'Signed up on Atlenza', type: 'date' },
-  { sec: 'Company', k: 'last_active', l: 'Last active on Atlenza' },
   { sec: 'Tracking', k: 'priority', l: 'Priority', type: 'priority' },
   { sec: 'Tracking', k: 'owner', l: 'Assigned to', type: 'owner' },
   { sec: 'Tracking', k: 'status', l: 'Stage', type: 'stage' },
   { sec: 'Tracking', k: 'follow_up_at', l: 'Follow-up', type: 'datetime' },
   { sec: 'Tracking', k: 'next_step', l: 'Next step', type: 'area' },
   { sec: 'About them', k: 'what_they_do', l: 'What they do', type: 'area' },
-  { sec: 'About them', k: 'activity', l: 'What they did on Atlenza', type: 'area' },
+  { sec: 'On Atlenza', k: 'plan', l: 'Plan', type: 'list', opts: PLANS },
+  { sec: 'On Atlenza', k: 'signed_up', l: 'Signed up', type: 'date' },
+  { sec: 'On Atlenza', k: 'last_active', l: 'Last active' },
+  { sec: 'On Atlenza', k: 'act_profile_done', l: 'Company profile complete', type: 'bool' },
+  { sec: 'On Atlenza', k: 'act_saw_plans', l: 'Looked at the plans page', type: 'bool' },
+  ...USAGE.map((u) => ({ sec: 'On Atlenza', k: u.k, l: u.l, type: 'num' })),
+  { sec: 'On Atlenza', k: 'activity', l: 'Other activity notes', type: 'area' },
+  { sec: 'Demo', k: 'demo_at', l: 'Demo date and time', type: 'datetime' },
+  { sec: 'Demo', k: 'demo_by', l: 'Demo given by', type: 'owner' },
+  { sec: 'Demo', k: 'demo_goal', l: 'Goal of the demo', type: 'area' },
   { sec: 'About them', k: 'tender_to_mention', l: 'Their tender to mention', type: 'area' },
   { sec: 'About them', k: 'more_tenders', l: 'More open tenders that fit', type: 'area' },
   { sec: 'Pitch', k: 'likely_pain', l: 'Likely pain', type: 'area' },
@@ -140,6 +161,19 @@ function demoApi() {
     ix(6, 120, 'Call', 'Won', 'Bought the Plus plan.', { by: 'demo@example.com' }),
     ix(7, 80, 'Call', 'Not interested', 'Only does private work.', { objection: 'We only do private work.' }),
   ];
+  let did = 0;
+  const di = (lead_id, kind, title, extra = {}) => ({ id: ++did, lead_id, kind, title, done: false, position: did, ...extra });
+  const demoItems = [
+    di(1, 'Tender', 'State e-office rollout, lot 1', { value: '₹1.2 Cr', closes_on: '2026-12-18' }),
+    di(1, 'Tender', 'District portal AMC', { value: '₹40 L', closes_on: '2026-12-22' }),
+    di(1, 'Tender', 'Old portal tender', { closes_on: '2026-12-01', notes: 'Closed: swap for a live one' }),
+    di(1, 'Feature', 'Fit check (eligibility) with page references', { done: true }),
+    di(1, 'Feature', 'TenderDesk / bid room'),
+    di(1, 'Service', 'Government portals'), di(1, 'Service', 'e-Office implementation'),
+    di(1, 'Other', 'Ask who else in the team bids'),
+  ];
+  Object.assign(leads[0], { act_searches: 22, act_opens: 9, act_downloads: 3, act_eligibility: 2, act_saved_searches: 1, act_profile_done: false, act_saw_plans: true, plan: 'Free', demo_at: new Date(now + day).toISOString(), demo_by: 'caller@example.com', demo_goal: 'Show eligibility checks across all 3 lots.' });
+  Object.assign(leads[4], { act_searches: 36, act_opens: 11, act_downloads: 2, act_saved_searches: 1, act_profile_done: true });
   const team = [{ email: 'demo@example.com', role: 'admin' }, { email: 'caller@example.com', role: 'editor' }, { email: 'manager@example.com', role: 'viewer' }];
   return {
     async me() { return { email: 'demo@example.com', approved: true, role }; },
@@ -163,6 +197,10 @@ function demoApi() {
       }
     },
     async deleteInteraction(xid) { const i = interactions.findIndex((x) => x.id === xid); if (i >= 0) interactions.splice(i, 1); },
+    async listDemoItems() { return structuredClone(demoItems); },
+    async addDemoItems(rows) { rows.forEach((r) => demoItems.push({ done: false, ...r, id: ++did })); },
+    async updateDemoItem(xid, patch) { Object.assign(demoItems.find((x) => x.id === xid), patch); },
+    async deleteDemoItem(xid) { const i = demoItems.findIndex((x) => x.id === xid); if (i >= 0) demoItems.splice(i, 1); },
     async listAccess() { return structuredClone(team); },
     async upsertAccess(email, r) { const t = team.find((a) => a.email === email); if (t) t.role = r; else team.push({ email, role: r }); },
     async removeAccess(email) { const i = team.findIndex((a) => a.email === email); if (i >= 0) team.splice(i, 1); },
@@ -205,6 +243,10 @@ async function supaApi() {
     async deleteLead(id) { ok(await sb.from('leads').delete().eq('id', id)); },
     async addInteraction(x) { ok(await sb.from('interactions').insert(x)); },
     async deleteInteraction(id) { ok(await sb.from('interactions').delete().eq('id', id)); },
+    listDemoItems: () => all(() => sb.from('demo_items').select('*').order('position').order('id')),
+    async addDemoItems(rows) { ok(await sb.from('demo_items').insert(rows)); },
+    async updateDemoItem(id, patch) { ok(await sb.from('demo_items').update(patch).eq('id', id)); },
+    async deleteDemoItem(id) { ok(await sb.from('demo_items').delete().eq('id', id)); },
     async listAccess() { return ok(await sb.from('approved_emails').select('email,role').order('email')); },
     async upsertAccess(email, role) { ok(await sb.from('approved_emails').upsert({ email, role, added_by: state.me.email })); },
     async removeAccess(email) { ok(await sb.from('approved_emails').delete().eq('email', email)); },
@@ -213,7 +255,7 @@ async function supaApi() {
 
 /* ================= state ================= */
 const state = {
-  me: null, leads: [], interactions: [], team: [], sort: 'priority', view: 'table', editing: null, mode: 'view', channel: 'Call',
+  me: null, leads: [], interactions: [], demo: [], team: [], tab: 'overview', sort: 'priority', view: 'table', editing: null, mode: 'view', channel: 'Call',
   filter: { q: '', priority: '', status: '', sector: '', state: '', owner: '', kpi: '' },
 };
 const canEdit = () => ['editor', 'admin'].includes(state.me?.role);
@@ -293,8 +335,8 @@ async function enterApp(me) {
 }
 async function reload() {
   try {
-    const [leads, ix, team] = await Promise.all([api.listLeads(), api.listInteractions(), api.listAccess().catch(() => [])]);
-    state.leads = leads; state.interactions = ix; state.team = team;
+    const [leads, ix, demo, team] = await Promise.all([api.listLeads(), api.listInteractions(), api.listDemoItems().catch(() => []), api.listAccess().catch(() => [])]);
+    state.leads = leads; state.interactions = ix; state.demo = demo; state.team = team;
   } catch (e) { toast('Could not load data: ' + e.message, 5000); }
   derive(); fillFilterOptions(); render();
 }
@@ -306,6 +348,7 @@ function derive() {
     l._state = stateOf(l);
     const list = byLead.get(l.id) || [];
     l._ix = list; l._touches = list.length; l._last = list[0]?.happened_at || null; l._lastBy = list[0]?.by_email || null;
+    l._demo = state.demo.filter((d) => d.lead_id === l.id);
   }
 }
 function owners() {
@@ -398,6 +441,11 @@ function render() {
     const cls = CLOSED.has(l.status) ? '' : fu < now ? 'overdue' : fu <= eod ? 'due' : '';
     return `<span class="${cls}">${esc(fmtDate(l.follow_up_at, true))}</span>`;
   };
+  const usageHtml = (l) => {
+    const bits = [['act_searches', 'searches'], ['act_opens', 'opened'], ['act_downloads', 'downloads']].filter(([k]) => l[k] != null).map(([k, w]) => `${l[k]} ${w}`);
+    const flags = [l.act_saw_plans ? 'saw plans' : '', l.act_profile_done ? 'profile ✓' : ''].filter(Boolean);
+    return bits.length || flags.length ? `<div class="touch"><b>${esc(bits.join(' · ') || '—')}</b><span>${esc(flags.join(' · '))}</span></div>` : '<span class="muted small">—</span>';
+  };
   const touchHtml = (l) => l._last ? `<div class="touch"><b>${chanIcon(l._ix[0].channel)} ${esc(ago(l._last))}</b><span>${l._touches} interaction${l._touches > 1 ? 's' : ''}</span></div>` : '<span class="muted small">Never</span>';
   const title = (l) => blank(l.company) ? esc(l.name) : esc(l.company);
   const sub = (l) => blank(l.company) ? '' : esc(l.name);
@@ -410,6 +458,7 @@ function render() {
       <td><span class="chip stage" style="background:${stageColor(l.status)}">${esc(l.status)}</span></td>
       <td class="hide-sm small">${esc(shortEmail(l.owner)) || '<span class="muted">—</span>'}</td>
       <td class="hide-sm">${touchHtml(l)}</td>
+      <td class="hide-sm">${usageHtml(l)}</td>
       <td class="clip hide-sm"><div>${esc(blank(l.next_step) ? '' : l.next_step)}</div></td>
       <td>${fuHtml(l)}</td></tr>`).join('');
   } else if (state.view === 'cards') {
@@ -417,6 +466,7 @@ function render() {
       <div class="top"><div><h4>${title(l)}</h4><div class="co">${sub(l)}${l.sector ? ' · ' + esc(l.sector) : ''}</div></div>
         <span class="chip ${prioClass(l.priority)}">${esc(shortPrio(l.priority))}</span></div>
       ${l.tender_to_mention ? `<div class="line"><b>Tender:</b> ${esc(l.tender_to_mention)}</div>` : (l.what_they_do ? `<div class="line">${esc(l.what_they_do)}</div>` : '')}
+      ${l.act_searches != null || l.act_opens != null || l.act_downloads != null ? `<div class="line"><b>On Atlenza:</b> ${[['act_searches', 'searches'], ['act_opens', 'opened'], ['act_downloads', 'downloads']].filter(([k]) => l[k] != null).map(([k, w]) => `${l[k]} ${w}`).join(' · ')}</div>` : ''}
       ${l._ix[0]?.summary ? `<div class="line"><b>Last:</b> ${esc(l._ix[0].summary)}</div>` : ''}
       ${!blank(l.next_step) ? `<div class="line"><b>Next:</b> ${esc(l.next_step)}</div>` : ''}
       <div class="foot"><span class="chip stage" style="background:${stageColor(l.status)}">${esc(l.status)}</span>
@@ -464,7 +514,7 @@ function renderNext() {
     .slice(0, 12);
   const now = new Date();
   $('#next-list').innerHTML = list.length ? list.map((l) => {
-    const when = l.follow_up_at ? `<span class="${isDue(l) ? (new Date(l.follow_up_at) < now ? 'overdue' : 'due') : ''}">${esc(fmtDate(l.follow_up_at, true))}</span>` : `<span class="chip ${prioClass(l.priority)}">${esc(shortPrio(l.priority))}</span>`;
+    const when = l.status === 'Demo booked' && l.demo_at ? `<span>🖥️ ${esc(fmtDate(l.demo_at, true))}</span>` : l.follow_up_at ? `<span class="${isDue(l) ? (new Date(l.follow_up_at) < now ? 'overdue' : 'due') : ''}">${esc(fmtDate(l.follow_up_at, true))}</span>` : `<span class="chip ${prioClass(l.priority)}">${esc(shortPrio(l.priority))}</span>`;
     const why = !blank(l.next_step) ? l.next_step : l.tender_to_mention || l.what_they_do || '';
     return `<li data-id="${l.id}"><i class="dot" style="background:${stageColor(l.status)}" title="${esc(l.status)}"></i>
       <div class="nm"><b>${esc(blank(l.company) ? l.name : l.company)}</b><span>${esc(l.status)}${l.owner ? ' · ' + esc(shortEmail(l.owner)) : ''} · ${esc(why)}</span></div><div class="when">${when}</div></li>`;
@@ -534,20 +584,113 @@ function timelineHtml(l) {
       ${x.follow_up_at ? `<div><span class="k">Follow-up:</span> ${esc(fmtDate(x.follow_up_at, true))}</div>` : ''}</div>` : ''}
   </li>`).join('')}</ul>`;
 }
+const TABS = [
+  { k: 'overview', l: 'Overview' }, { k: 'interactions', l: 'Interactions' }, { k: 'demo', l: 'Demo plan' },
+  { k: 'atlenza', l: 'On Atlenza' }, { k: 'pitch', l: 'Pitch' }, { k: 'details', l: 'Details' },
+];
+function usageHtml(l, full) {
+  const tiles = USAGE.map((u) => `<div class="stat ${l[u.k] == null ? 'na' : ''}"><div class="n">${l[u.k] ?? '–'}</div><div class="k">${esc(u.l)}</div></div>`).join('');
+  const yn = (v) => v === true ? '<span class="yes">Yes</span>' : v === false ? '<span class="no">No</span>' : '<span class="muted">Not known</span>';
+  const flags = `<div class="flags">
+    <div><span class="k">Plan</span>${esc(l.plan || 'Not known')}</div>
+    <div><span class="k">Company profile complete</span>${yn(l.act_profile_done)}</div>
+    <div><span class="k">Looked at the plans page</span>${yn(l.act_saw_plans)}</div>
+    <div><span class="k">Signed up</span>${esc(l.signed_up ? fmtDate(l.signed_up) : '–')}</div>
+    <div><span class="k">Last active</span>${esc(l.last_active || '–')}</div></div>`;
+  return `<div class="stats">${tiles}</div>${full ? flags + (blank(l.activity) ? '' : `<div class="blocks" style="margin-top:8px">${block('Activity notes', l.activity, 'full')}</div>`) : ''}`;
+}
+function closesHtml(d) {
+  if (!d) return '';
+  const days = Math.floor((new Date(d + 'T23:59:59') - new Date()) / 864e5);
+  const cls = days < 0 ? 'closed' : days <= 3 ? 'soon' : '';
+  return `<span class="closes ${cls}">${days < 0 ? 'Closed ' + esc(fmtDate(d)) + ': swap for a live one' : 'Closes ' + esc(fmtDate(d)) + (days <= 3 ? ` (${days === 0 ? 'today' : days + ' day' + (days > 1 ? 's' : '')})` : '')}</span>`;
+}
+function demoHtml(l) {
+  const items = l._demo, done = items.filter((x) => x.done).length;
+  const head = canEdit()
+    ? `<form class="demo-head" id="demo-head">
+        <label>Demo date and time<input id="dm-at" type="datetime-local" value="${esc(toLocalInput(l.demo_at))}"></label>
+        <label>Given by<select id="dm-by"><option value="">Not set</option>${owners().map((o) => `<option ${o === l.demo_by ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>
+        <label class="wide">Goal of the demo<input id="dm-goal" value="${esc(l.demo_goal || '')}" placeholder="What should they believe by the end?"></label>
+        <button class="btn ghost" type="submit">Save</button></form>`
+    : `<div class="facts">${[fact('Demo', l.demo_at && fmtDate(l.demo_at, true)), fact('Given by', l.demo_by), fact('Goal', l.demo_goal)].join('') || '<p class="muted small">No demo details yet.</p>'}</div>`;
+  const groups = DEMO_KINDS.map((g) => {
+    const list = items.filter((x) => x.kind === g.k).sort((a, b) => a.position - b.position || a.id - b.id);
+    return `<div class="dgroup"><h4>${g.i} ${esc(g.l)} <span class="muted">${list.length ? list.filter((x) => x.done).length + '/' + list.length : ''}</span></h4>
+      ${list.length ? `<ul class="checklist">${list.map((x) => `<li class="${x.done ? 'done' : ''}">
+        <label class="tick"><input type="checkbox" data-done="${x.id}" ${x.done ? 'checked' : ''} ${canEdit() ? '' : 'disabled'}></label>
+        <div class="ci"><b>${esc(x.title)}</b>${x.value ? ` <span class="val">${esc(x.value)}</span>` : ''} ${closesHtml(x.closes_on)}
+          ${x.notes ? `<div class="muted small">${esc(x.notes)}</div>` : ''}</div>
+        ${canEdit() ? `<button class="btn link small" data-del-demo="${x.id}" title="Remove">✕</button>` : ''}</li>`).join('')}</ul>` : '<p class="muted small">Nothing added yet.</p>'}</div>`;
+  }).join('');
+  const add = canEdit() ? `<form class="demo-add" id="demo-add">
+      <select id="da-kind">${DEMO_KINDS.map((g) => `<option value="${g.k}">${g.i} ${g.k === 'Tender' ? 'Tender' : g.k === 'Feature' ? 'Atlenza feature' : g.k === 'Service' ? 'Their service' : 'Other'}</option>`).join('')}</select>
+      <input id="da-title" list="da-presets" placeholder="Tender name, feature, service…" required><datalist id="da-presets">${FEATURE_PRESETS.map((f) => `<option value="${esc(f)}">`).join('')}</datalist>
+      <input id="da-value" placeholder="Value (₹)" class="sm">
+      <input id="da-closes" type="date" class="sm" title="Closing date">
+      <input id="da-notes" placeholder="Notes" class="md">
+      <button class="btn primary" type="submit">Add</button>
+    </form>
+    <div class="row" style="margin-top:6px"><button class="btn ghost" type="button" id="demo-suggest">✨ Fill from their tenders and pitch</button>
+      <span class="muted small">Adds their tenders, matching Atlenza features and their services. You can remove anything.</span></div>` : '';
+  return `<div class="demo-top">${head}</div>
+    ${items.length ? `<div class="progress"><span style="width:${(done / items.length) * 100}%"></span></div><p class="muted small">${done} of ${items.length} points covered</p>` : ''}
+    ${groups}${add}`;
+}
+function suggestDemo(l) {
+  const have = new Set(l._demo.map((x) => x.kind + '|' + x.title.toLowerCase()));
+  const out = []; let pos = 100;
+  const push = (r) => { const key = r.kind + '|' + r.title.toLowerCase(); if (!have.has(key)) { have.add(key); out.push({ lead_id: l.id, position: pos++, ...r }); } };
+  const months = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  const tenders = [l.tender_to_mention, l.more_tenders].filter((t) => !blank(t)).join(' ')
+    .split(/(?<=\.)\s+(?=[A-Z])/).map((t) => t.trim()).filter((t) => t.includes(':') && !/^ask /i.test(t));
+  for (const t of tenders) {
+    const value = (t.match(/₹\s?[\d.,]+\s?(?:L|Cr|lakh|crore)/i) || [])[0] || null;
+    const m = t.match(/closes?\s+(\d{1,2})\s+([A-Za-z]{3})/i);
+    let closes_on = null;
+    if (m && months[m[2].toLowerCase()]) { const mo = months[m[2].toLowerCase()], yr = new Date().getFullYear() + (mo < new Date().getMonth() - 1 ? 1 : 0); closes_on = `${yr}-${String(mo).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`; }
+    const title = t.replace(/,?\s*₹\s?[\d.,]+\s?(?:L|Cr|lakh|crore)/i, '').replace(/,?\s*closes?\s+\d{1,2}\s+[A-Za-z]{3}\.?/i, '').replace(/\s*\((downloaded)\)/i, '').replace(/[.,\s]+$/, '').trim();
+    push({ kind: 'Tender', title, value, closes_on, notes: /downloaded/i.test(t) ? 'They downloaded this one' : null });
+  }
+  const text = [l.offer, l.likely_pain, l.activity].join(' ').toLowerCase();
+  const rules = [
+    [/eligib|qualif/, 'Fit check (eligibility) with page references'], [/tenderdesk|bid pack|papers|proposal/, 'TenderDesk / bid room'],
+    [/atlenza ai/, 'Atlenza AI (ask the tender papers)'], [/alert|daily|early|missed|same day/, 'Daily 8 AM list + deadline reminders'],
+    [/meaning|named many ways/, 'AI search by meaning'], [/competitor|who wins/, 'Results and competitor profiles'],
+    [/value|size|right-size/, 'Search filtered by state + value band'],
+  ];
+  for (const [re, f] of rules) if (re.test(text)) push({ kind: 'Feature', title: f });
+  if (!l.act_profile_done) push({ kind: 'Feature', title: 'Company profile setup (turnover, works, Udyam)' });
+  push({ kind: 'Feature', title: 'Pricing and plans' });
+  const what = String(l.what_they_do || '').split(/\.\s+/).slice(1).join('. ');
+  what.split(/[,:;]/).map((x) => x.replace(/\.$/, '').trim()).filter((x) => x && x.length < 50 && !/revenue|says|jobs above|focus/i.test(x)).slice(0, 6)
+    .forEach((x) => push({ kind: 'Service', title: x.charAt(0).toUpperCase() + x.slice(1) }));
+  return out;
+}
 function viewHtml(l) {
+  const tab = state.tab;
   const tracking = [fact('Stage', l.status), fact('Assigned to', l.owner), fact('Follow-up', l.follow_up_at && fmtDate(l.follow_up_at, true)),
-    fact('Last contact', l._last && `${fmtDate(l._last, true)} (${ago(l._last)})`), fact('Interactions', String(l._touches)), fact('Next step', l.next_step)].join('');
-  const about = [block('Their tender to mention', l.tender_to_mention, 'hl full'), block('What they do', l.what_they_do), block('What they did on Atlenza', l.activity),
-    block('More open tenders that fit', l.more_tenders, 'full')].join('');
+    fact('Last contact', l._last && `${fmtDate(l._last, true)} (${ago(l._last)})`), fact('Interactions', String(l._touches)), fact('Next step', l.next_step),
+    fact('Demo', l.demo_at && fmtDate(l.demo_at, true))].join('');
+  const about = [block('Their tender to mention', l.tender_to_mention, 'hl full'), block('What they do', l.what_they_do), block('More open tenders that fit', l.more_tenders)].join('');
   const pitch = [block('Likely pain', l.likely_pain), block('What to offer them', l.offer), block('Language / notes', l.language_notes, 'full')].join('');
-  return `
+  const last = l._ix[0];
+  const nTab = (k) => k === 'interactions' ? l._touches : k === 'demo' ? l._demo.length : '';
+  const tabs = `<div class="tabs">${TABS.map((t) => `<button type="button" data-tab="${t.k}" class="${tab === t.k ? 'on' : ''}">${esc(t.l)}${nTab(t.k) ? ` <span class="cnt">${nTab(t.k)}</span>` : ''}</button>`).join('')}</div>`;
+  let body = '';
+  if (tab === 'overview') body = `
     <div class="sec"><h3>Tracking</h3><div class="facts">${tracking}</div></div>
-    <div class="sec"><h3>Interactions</h3>${canEdit() ? logFormHtml(l) : ''}${timelineHtml(l)}</div>
+    ${last ? `<div class="sec"><h3>Last interaction</h3>${timelineHtml({ _ix: [last] })}</div>` : ''}
     ${about ? `<div class="sec"><h3>About them</h3><div class="blocks">${about}</div></div>` : ''}
-    ${(pitch || !blank(l.script)) ? `<div class="sec"><h3>Pitch</h3>${pitch ? `<div class="blocks">${pitch}</div>` : ''}${!blank(l.script) ? `<div style="margin-top:8px">${scriptHtml(l.script)}</div>` : ''}</div>` : ''}
-    <div class="sec"><h3>Company details</h3><div class="facts">${[fact('Company', l.company), fact('Contact person', l.name), fact('Phone', l.phone), fact('Email', l.email),
+    <div class="sec"><h3>On Atlenza</h3>${usageHtml(l, false)}</div>`;
+  if (tab === 'interactions') body = `<div class="sec">${canEdit() ? logFormHtml(l) : ''}${timelineHtml(l)}</div>`;
+  if (tab === 'demo') body = `<div class="sec">${demoHtml(l)}</div>`;
+  if (tab === 'atlenza') body = `<div class="sec">${usageHtml(l, true)}</div>`;
+  if (tab === 'pitch') body = `<div class="sec">${pitch ? `<div class="blocks">${pitch}</div>` : ''}${!blank(l.script) ? `<div style="margin-top:8px">${scriptHtml(l.script)}</div>` : ''}${!pitch && blank(l.script) ? '<p class="muted small">No pitch notes yet.</p>' : ''}</div>`;
+  if (tab === 'details') body = `<div class="sec"><div class="facts">${[fact('Company', l.company), fact('Contact person', l.name), fact('Phone', l.phone), fact('Email', l.email),
       fact('Location', l.location), fact('State', l._state), fact('Sector', l.sector), fact('How we found them', l.source), fact('Priority', l.priority),
-      fact('Signed up on Atlenza', l.signed_up && fmtDate(l.signed_up)), fact('Last active on Atlenza', l.last_active)].join('')}</div></div>`;
+      fact('Assigned to', l.owner)].join('')}</div>${about ? `<div class="blocks" style="margin-top:8px">${about}</div>` : ''}</div>`;
+  return tabs + body;
 }
 
 function formHtml(l) {
@@ -562,6 +705,8 @@ function formHtml(l) {
     else if (f.type === 'list') input = `<input id="${id}" name="${f.k}" list="${id}-list" value="${esc(v)}" placeholder="Pick or type"><datalist id="${id}-list">${f.opts.map((o) => `<option value="${esc(o)}">`).join('')}</datalist>`;
     else if (f.type === 'date') input = `<input id="${id}" name="${f.k}" type="date" value="${esc(v || '')}">`;
     else if (f.type === 'datetime') input = `<input id="${id}" name="${f.k}" type="datetime-local" value="${esc(toLocalInput(v))}">`;
+    else if (f.type === 'num') input = `<input id="${id}" name="${f.k}" type="number" min="0" step="1" value="${v ?? ''}">`;
+    else if (f.type === 'bool') input = `<select id="${id}" name="${f.k}"><option value="" ${v == null ? 'selected' : ''}>Not known</option><option value="true" ${v === true ? 'selected' : ''}>Yes</option><option value="false" ${v === false ? 'selected' : ''}>No</option></select>`;
     else input = `<input id="${id}" name="${f.k}" type="${f.type === 'email' ? 'email' : f.type === 'tel' ? 'tel' : 'text'}" value="${esc(v)}" ${f.req ? 'required' : ''}>`;
     return `<label class="${f.type === 'area' ? 'full' : ''}">${esc(f.l)}${f.req ? ' *' : ''}${input}</label>`;
   };
@@ -593,6 +738,7 @@ function openDrawer(lead) {
   if (!lead && !canEdit()) return;
   state.editing = lead ? lead : { status: 'Not called', priority: 'Good fit', owner: state.me.email, source: 'Atlenza sign-up', _ix: [], _touches: 0 };
   state.mode = lead ? 'view' : 'edit';
+  state.tab = lead && lead.status === 'Demo booked' && lead._demo?.length ? 'demo' : 'overview';
   paintDrawer();
   $('#drawer').classList.remove('hidden'); $('#drawer-bg').classList.remove('hidden');
 }
@@ -609,6 +755,16 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeDra
 $('#btn-add').onclick = () => openDrawer(null);
 
 $('#d-view').addEventListener('click', async (e) => {
+  const tb = e.target.closest('[data-tab]');
+  if (tb) { state.tab = tb.dataset.tab; paintDrawer(); return; }
+  const dd = e.target.closest('[data-del-demo]');
+  if (dd) { try { await api.deleteDemoItem(+dd.dataset.delDemo); await refreshAndRepaint(state.editing.id); } catch (err) { toast(err.message, 5000); } return; }
+  if (e.target.id === 'demo-suggest') {
+    const rows = suggestDemo(state.editing);
+    if (!rows.length) return toast('Nothing new to add from their details.');
+    try { await api.addDemoItems(rows); await refreshAndRepaint(state.editing.id); toast(`Added ${rows.length} points to the demo plan`); } catch (err) { toast(err.message, 5000); }
+    return;
+  }
   const ch = e.target.closest('[data-chan]');
   if (ch) { state.channel = ch.dataset.chan; document.querySelectorAll('[data-chan]').forEach((b) => b.classList.toggle('on', b === ch)); return; }
   const del = e.target.closest('[data-del-ix]');
@@ -616,7 +772,26 @@ $('#d-view').addEventListener('click', async (e) => {
     try { await api.deleteInteraction(+del.dataset.delIx); await refreshAndRepaint(state.editing.id); toast('Deleted'); } catch (err) { toast(err.message, 5000); }
   }
 });
+$('#d-view').addEventListener('change', async (e) => {
+  const cb = e.target.closest('[data-done]'); if (!cb) return;
+  try { await api.updateDemoItem(+cb.dataset.done, { done: cb.checked }); await refreshAndRepaint(state.editing.id); } catch (err) { toast(err.message, 5000); cb.checked = !cb.checked; }
+});
 $('#d-view').addEventListener('submit', async (e) => {
+  if (e.target.id === 'demo-add') {
+    e.preventDefault();
+    const row = { lead_id: state.editing.id, kind: $('#da-kind').value, title: $('#da-title').value.trim(), value: $('#da-value').value.trim() || null,
+      closes_on: $('#da-closes').value || null, notes: $('#da-notes').value.trim() || null, position: state.editing._demo.length + 1 };
+    if (!row.title) return;
+    try { await api.addDemoItems([row]); const kind = row.kind; await refreshAndRepaint(state.editing.id); $('#da-kind').value = kind; $('#da-title').focus(); } catch (err) { toast(err.message, 5000); }
+    return;
+  }
+  if (e.target.id === 'demo-head') {
+    e.preventDefault();
+    const at = $('#dm-at').value;
+    try { await api.saveLead({ id: state.editing.id, demo_at: at ? new Date(at).toISOString() : null, demo_by: $('#dm-by').value || null, demo_goal: $('#dm-goal').value.trim() || null }); await refreshAndRepaint(state.editing.id); toast('Demo details saved'); }
+    catch (err) { toast(err.message, 5000); }
+    return;
+  }
   if (e.target.id !== 'log-form') return;
   e.preventDefault();
   const l = state.editing, when = $('#lg-when').value, fu = $('#lg-follow').value;
@@ -646,7 +821,10 @@ $('#d-save').onclick = async () => {
   for (const f of FIELDS) {
     const el = form.elements[f.k]; if (!el) continue;
     const v = el.value.trim();
-    data[f.k] = f.type === 'datetime' ? (v ? new Date(v).toISOString() : null) : (v || null);
+    data[f.k] = f.type === 'datetime' ? (v ? new Date(v).toISOString() : null)
+      : f.type === 'num' ? (v === '' ? null : Math.max(0, parseInt(v, 10) || 0))
+      : f.type === 'bool' ? (v === '' ? null : v === 'true')
+      : (v || null);
   }
   data.status = data.status || 'Not called';
   if (!data.id) {

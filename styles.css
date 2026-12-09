@@ -235,3 +235,43 @@ fieldset .full{grid-column:1/-1}
   .day li{grid-template-columns:28px 1fr auto;}
   .day li .t,.day li .sum,.day li .by{display:none}
 }
+
+/* company page tabs */
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-top:12px;border-bottom:1px solid var(--line);position:sticky;top:-4px;background:var(--card);z-index:2;padding-top:4px}
+.tabs button{border:0;background:none;font:inherit;font-weight:600;color:var(--muted);padding:8px 12px;border-bottom:2px solid transparent;cursor:pointer;margin-bottom:-1px}
+.tabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
+.tabs .cnt{font-size:11px;background:var(--accent-soft);color:var(--accent);border-radius:99px;padding:1px 6px;margin-left:2px}
+
+/* on Atlenza */
+.stats{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.stat{background:var(--card-2);border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}
+.stat .n{font-size:22px;font-weight:700;line-height:1.1}
+.stat .k{font-size:11px;color:var(--muted);font-weight:600}
+.stat.na .n{color:var(--muted);font-weight:400}
+.flags{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px}
+.flags > div{background:var(--card-2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px}
+.flags .k{display:block;font-size:11px;color:var(--muted);font-weight:600}
+.yes{color:var(--s-won);font-weight:700}.no{color:var(--danger);font-weight:700}
+
+/* demo plan */
+.demo-head{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;background:var(--card-2);border:1px solid var(--line);border-radius:12px;padding:10px}
+.demo-head .wide{grid-column:1/3}
+.progress{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:12px}
+.progress span{display:block;height:100%;background:var(--s-won)}
+.dgroup{margin-top:14px}
+.dgroup h4{margin:0 0 6px;font-size:13px}
+.checklist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.checklist li{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.checklist li.done .ci b{text-decoration:line-through;color:var(--muted)}
+.checklist .tick input{width:18px;height:18px;margin-top:2px;accent-color:var(--s-won)}
+.checklist .ci{flex:1;min-width:0;font-size:13px}
+.val{font-size:12px;font-weight:700;color:var(--accent)}
+.closes{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--p-fit-bg);color:var(--p-fit);margin-left:4px}
+.closes.soon{background:var(--p-plans-bg);color:var(--p-plans)}
+.closes.closed{background:var(--p-hot-bg);color:var(--p-hot)}
+.demo-add{display:flex;gap:6px;flex-wrap:wrap;margin-top:16px;padding-top:12px;border-top:1px dashed var(--line-2)}
+.demo-add select{width:auto}
+.demo-add #da-title{flex:1 1 220px;width:auto}
+.demo-add .sm{width:120px}
+.demo-add .md{flex:1 1 140px;width:auto}
+@media (max-width:760px){ .stats{grid-template-columns:repeat(3,1fr)} .demo-head{grid-template-columns:1fr} .demo-head .wide{grid-column:auto} }

@@ -175,3 +175,6 @@ create trigger keep_one_admin before update or delete on public.approved_emails
 -- 8. Interaction history and master-data fields: see migration "interactions_and_master_fields"
 --    (applied directly to the project on 9 Dec 2026: interactions table, apply_interaction trigger,
 --     sector/source columns, team list readable by approved users).
+
+-- 9. Structured Atlenza usage (act_* columns, plan) and demo plans (demo_at, demo_by, demo_goal,
+--    demo_items table): see migration "atlenza_usage_and_demo_plans", applied 9 Dec 2026.

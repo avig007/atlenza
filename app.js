@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=19';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=20';
 
 /* ================= constants ================= */
 const STAGES = [
@@ -1074,8 +1074,11 @@ function openDrawer(lead) {
   state.tab = 'details';
   paintDrawer();
   $('#drawer').classList.remove('hidden'); $('#drawer-bg').classList.remove('hidden');
+  $('#drawer').scrollTop = 0; document.body.classList.add('noscroll');
 }
-function closeDrawer() { $('#drawer').classList.add('hidden'); $('#drawer-bg').classList.add('hidden'); state.editing = null; }
+function closeDrawer() { $('#drawer').classList.add('hidden'); $('#drawer-bg').classList.add('hidden'); state.editing = null; document.body.classList.remove('noscroll'); }
+// After a tab switch, keep the tab bar in view without jumping back to the very top.
+function keepTabsInView() { const d = $('#drawer'), h = $('.drawer-head').offsetHeight; if (d.scrollTop > h) d.scrollTop = h; }
 async function refreshAndRepaint(id) {
   await reload();
   if (id && state.editing) { state.editing = leadById(id); state.mode = 'view'; if (state.editing) paintDrawer(); else closeDrawer(); }
@@ -1093,7 +1096,7 @@ $('#d-view').addEventListener('click', async (e) => {
   const cp = e.target.closest('[data-copy]');
   if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copy); toast(`Copied "${cp.dataset.copy}". Paste it into Atlenza.`); } catch (err) { toast(cp.dataset.copy); } return; }
   const tb = e.target.closest('[data-tab]');
-  if (tb) { state.tab = tb.dataset.tab; paintDrawer(); return; }
+  if (tb) { state.tab = tb.dataset.tab; paintDrawer(); keepTabsInView(); return; }
   const dd = e.target.closest('[data-del-demo]');
   if (dd) { try { await api.deleteDemoItem(+dd.dataset.delDemo); await refreshAndRepaint(state.editing.id); } catch (err) { toast(err.message, 5000); } return; }
   if (e.target.id === 'demo-suggest') {

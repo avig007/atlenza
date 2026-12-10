@@ -681,3 +681,30 @@ td .sub{font-size:13.5px}
 .addon{margin-top:10px;font-size:14px}
 .offer-card .say{margin-top:12px}
 @media (max-width:900px){ .flow,.plan-grid{grid-template-columns:1fr} }
+
+/* ===== company page: one scroll, one column ===== */
+body.noscroll{overflow:hidden}
+.drawer{display:block;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;background:var(--bg)}
+.drawer-head{background:var(--card);border-bottom:1px solid var(--line);padding-top:24px;padding-bottom:20px}
+.d-title-wrap{gap:6px}
+.d-body{overflow:visible;flex:none;min-height:calc(100vh - 230px)}
+.tabs{position:sticky;top:0;z-index:4;margin:0 0 6px;padding-top:10px;background:var(--bg);
+  box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax)}
+.tabs button{padding:12px 16px}
+.drawer-foot{position:sticky;bottom:0;z-index:4;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.d-body .sec{margin-top:6px}
+.d-body .dcard:first-child{margin-top:12px}
+.d-body .dcard,.d-body .hooks,.d-body .demo-top{margin-top:16px}
+.d-body .dgrid{gap:16px}
+.d-body .dgrid .dcard{margin-top:16px}
+.d-close-x,#d-close{font-size:20px;width:42px;height:42px;justify-content:center;border-radius:50%;border:1px solid var(--line);background:var(--card)}
+#d-close:hover{border-color:var(--line-2);color:var(--ink)}
+.drawer-head h2{word-break:break-word}
+@media (max-width:760px){
+  .drawer-head{padding-top:16px;padding-bottom:14px}
+  .tabs{padding-top:6px}
+  .tabs button{padding:10px 12px}
+  .d-body{min-height:calc(100vh - 200px)}
+}
+.demo-head{align-items:end;padding:14px 16px;gap:12px}
+.demo-head select,.demo-head input{height:46px}

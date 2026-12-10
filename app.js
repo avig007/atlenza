@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=18';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=19';
 
 /* ================= constants ================= */
 const STAGES = [
@@ -72,6 +72,7 @@ const FIELDS = [
   { sec: 'Demo', k: 'demo_focus', l: 'What to focus on while presenting (one point per line)', type: 'area', rows: 5 },
   { sec: 'About them', k: 'tender_to_mention', l: 'Their tender to mention', type: 'area' },
   { sec: 'About them', k: 'more_tenders', l: 'More open tenders that fit', type: 'area' },
+  { sec: 'Pitch', k: 'offer_plan', l: 'Plan to offer', type: 'select', options: ['', 'Plus', 'Max', 'Custom'] },
   { sec: 'Pitch', k: 'likely_pain', l: 'Likely pain', type: 'area' },
   { sec: 'Pitch', k: 'offer', l: 'What to offer them', type: 'area' },
   { sec: 'Pitch', k: 'language_notes', l: 'Language / notes', type: 'area' },
@@ -182,7 +183,7 @@ function demoApi() {
     di(1, 'Service', 'Government portals'), di(1, 'Service', 'e-Office implementation'),
     di(1, 'Other', 'Ask who else in the team bids'),
   ];
-  Object.assign(leads[0], { act_searches: 22, act_opens: 9, act_downloads: 3, act_eligibility: 2, act_saved_searches: 1, act_profile_done: false, act_saw_plans: true, plan: 'Free', demo_at: new Date(now + day).toISOString(), demo_by: 'caller@example.com', demo_goal: 'Show eligibility checks across all 3 lots.', website: 'https://example.com', web_summary: 'Sample summary: software services firm building portals for state departments.', web_sources: 'https://example.com/about', tender_fit: 'State e-governance portals, application maintenance and digitisation projects, ₹50 L–₹5 Cr.', tender_keywords: 'e-governance, portal development, software AMC, digitisation', research_note: 'Sample data.', researched_at: new Date().toISOString(), demo_services: 'software development, web portal, application support, software AMC', demo_keywords: 'e-governance, digitisation, Telangana IT', demo_bid_as: 'Service provider', demo_focus: 'Fit check on one multi-lot RFP\nDeep analysis with page numbers\nWho else bids, and the prices that won' });
+  Object.assign(leads[0], { act_searches: 22, act_opens: 9, act_downloads: 3, act_eligibility: 2, act_saved_searches: 1, act_profile_done: false, act_saw_plans: true, plan: 'Free', demo_at: new Date(now + day).toISOString(), demo_by: 'caller@example.com', demo_goal: 'Show eligibility checks across all 3 lots.', website: 'https://example.com', web_summary: 'Sample summary: software services firm building portals for state departments.', web_sources: 'https://example.com/about', tender_fit: 'State e-governance portals, application maintenance and digitisation projects, ₹50 L–₹5 Cr.', tender_keywords: 'e-governance, portal development, software AMC, digitisation', research_note: 'Sample data.', researched_at: new Date().toISOString(), demo_services: 'software development, web portal, application support, software AMC', demo_keywords: 'e-governance, digitisation, Telangana IT', demo_bid_as: 'Service provider', offer_plan: 'Max', likely_pain: 'Checks eligibility across 3 lots by hand.', offer: 'Atlenza AI answers eligibility for each lot; TenderDesk prepares the bid packs.', demo_focus: 'Fit check on one multi-lot RFP\nDeep analysis with page numbers\nWho else bids, and the prices that won' });
   Object.assign(leads[4], { act_searches: 36, act_opens: 11, act_downloads: 2, act_saved_searches: 1, act_profile_done: true });
   const team = [{ email: 'demo@example.com', role: 'admin' }, { email: 'caller@example.com', role: 'editor' }, { email: 'manager@example.com', role: 'viewer' }];
   return {
@@ -290,7 +291,7 @@ async function supaApi() {
 
 /* ================= state ================= */
 const state = {
-  me: null, leads: [], interactions: [], demo: [], team: [], tab: 'overview', sort: 'priority', view: 'table', editing: null, mode: 'view', channel: 'Call',
+  me: null, leads: [], interactions: [], demo: [], team: [], tab: 'overview', sort: 'priority', view: 'cards', editing: null, mode: 'view', channel: 'Call',
   filter: { q: '', priority: '', status: '', sector: '', state: '', owner: '', kpi: '' },
 };
 const canEdit = () => ['editor', 'admin'].includes(state.me?.role);
@@ -397,7 +398,7 @@ async function enterApp(me) {
   $('#btn-add').classList.toggle('hidden', !canEdit());
   $('#btn-logcall').classList.toggle('hidden', !canEdit());
   show('#app');
-  if (innerWidth < 760) setView('cards');
+  setView(state.view);
   if (location.hash.includes('access_token')) history.replaceState(null, '', location.pathname + location.search);
   await reload();
   startLive();
@@ -657,7 +658,7 @@ document.querySelector('.strip').addEventListener('click', (e) => {
     if (more.dataset.more === 'calls') { state.sort = 'follow'; }
     if (more.dataset.more === 'demos') { state.filter.status = 'Demo booked'; $('#f-status').value = 'Demo booked'; state.sort = 'follow'; }
     if (more.dataset.more === 'new') { state.sort = 'new'; }
-    $('#f-sort').value = state.sort; setView(innerWidth < 760 ? 'cards' : 'table'); render();
+    $('#f-sort').value = state.sort; setView('cards'); render();
     document.querySelector('.filters').scrollIntoView({ behavior: 'smooth' });
     return;
   }
@@ -710,7 +711,7 @@ function timelineHtml(l) {
 }
 const TABS = [
   { k: 'details', l: 'Details' }, { k: 'overview', l: 'Overview' }, { k: 'interactions', l: 'Interactions' },
-  { k: 'demo', l: 'Demo plan' }, { k: 'atlenza', l: 'On Atlenza' }, { k: 'pitch', l: 'Pitch' },
+  { k: 'demo', l: 'Demo plan & pitch' }, { k: 'atlenza', l: 'On Atlenza' },
 ];
 function usageHtml(l, full) {
   const tiles = USAGE.map((u) => `<div class="stat ${l[u.k] == null ? 'na' : ''}"><div class="n">${l[u.k] ?? '–'}</div><div class="k">${esc(u.l)}</div></div>`).join('');
@@ -744,6 +745,109 @@ function setupHtml(l) {
       <div class="setup-sec"><b>How they bid</b>${bid.length ? `<div class="kw">${bid.map((b) => `<span class="chip prio-fit">✓ ${esc(b)}</span>`).join('')}</div>` : `<p class="muted small">${empty}</p>`}</div>
     </div>`;
 }
+
+const PLANS_INFO = {
+  Plus: { price: '₹4,999 a year', who: 'One person who bids every month',
+    gets: ['100 deep analyses a month', '600 fit checks a year', '100 tender documents a month', '25 competitor profiles a month', '25 saved searches'] },
+  Max: { price: '₹14,999 a year', who: 'Firms that bid often and watch the competition',
+    gets: ['Who else will bid on every tender', 'Price benchmarks: prices that won', 'Buyer history for every department', '1,000 deep analyses and 1,000 documents a month', '3,600 fit checks a year, 100 competitor profiles'] },
+  Custom: { price: "Let's talk: Preetham quotes after one call", who: 'Bid teams, groups of companies, large firms',
+    gets: ['Several people and companies, with roles', 'Limits set to how much they bid', 'Claude and ChatGPT included', 'Private setup, integrations and API', 'A named person for onboarding and support'] },
+};
+const FLOW = [
+  { k: 'profile', n: 'Company profile', re: /profile|set up/i },
+  { k: 'search', n: 'Tender searches', re: /search|filter|portal/i },
+  { k: 'matches', n: 'Tender matches', re: /morning|alert|email|daily list|matches|too late|early/i },
+  { k: 'eligibility', n: 'Eligibility and AI analyses', re: /fit check|eligib|analysis|qualif|summary|clause|rule/i },
+  { k: 'chat', n: 'AI chat and features', re: /chat|claude|chatgpt|ask/i },
+  { k: 'docs', n: 'Document preparation (TenderDesk)', re: /deadline|checklist|bid plan|papers|tenderdesk|download|bid pack/i },
+  { k: 'competitors', n: 'Competitor bids', premium: true, re: /who else|competitor/i },
+  { k: 'ranges', n: 'Bidding ranges', premium: true, re: /price|benchmark|\brates?\b|buyer history|quote/i },
+];
+const ORDER_MATCH = ['matches', 'competitors', 'ranges', 'eligibility', 'docs', 'chat', 'search', 'profile'];
+function focusByStep(l) {
+  const out = {}, rest = [];
+  String(l.demo_focus || '').split('\n').map((x) => x.trim()).filter(Boolean).forEach((f) => {
+    if (/\b(plus|max|custom|plans?|yearly|pitch)\b/i.test(f) && !/fit check|search/i.test(f)) { rest.push(f); return; }
+    const k = ORDER_MATCH.find((key) => FLOW.find((st) => st.k === key).re.test(f));
+    if (k) (out[k] = out[k] || []).push(f); else rest.push(f);
+  });
+  return { out, rest };
+}
+function flowSteps(l) {
+  const who = blank(l.company) ? l.name : l.company.replace(/\s*\(.*\)$/, '');
+  const svc = splitList(l.demo_services), kw = splitList(l.demo_keywords);
+  const place = l._state && l._state !== 'Not given' ? l._state : 'their state';
+  const size = (String(l.tender_fit || '').match(/Typical size ([^;.]+)/i) || [])[1];
+  const buyers = kw.filter((k) => /^[A-Z][A-Z&]{1,}|^[A-Z]{2,}/.test(k)).slice(0, 3);
+  const buyersTxt = buyers.length ? buyers.join(', ') : 'their buyers';
+  const sector = l.sector || 'relevant';
+  const chips = (list) => `<div class="kw">${list.map((k) => `<button type="button" class="kw-chip" data-copy="${esc(k)}" title="Copy">${esc(k)}</button>`).join('')}</div>`;
+  return {
+    profile: { show: ['Open their company profile and fill it with them: turnover, completed works, certificates, Udyam', 'Services offered, keywords and how they bid (tap to copy):'],
+      extra: `${svc.length ? `<div class="mini-lab">Services offered</div>${chips(svc)}` : ''}${kw.length ? `<div class="mini-lab">Keywords / specialisations</div>${chips(kw)}` : ''}${!blank(l.demo_bid_as) ? `<div class="mini-lab">How they bid</div><div class="kw">${splitList(l.demo_bid_as).map((b) => `<span class="chip prio-fit">✓ ${esc(b)}</span>`).join('')}</div>` : ''}`,
+      say: `Everything you see next is matched to ${who}${svc.length ? `: ${svc.slice(0, 3).join(', ')}` : ''}.` },
+    search: { show: [`Search ${place} tenders${size ? `, ${size}` : ''}${kw.length ? ` for ${kw.slice(0, 3).join(', ')}` : ''}`, `Filter by state, value and closing date; run an AI search in plain words${svc[0] ? ` ("${svc[0]} in ${place}")` : ''}`, 'Save the search'],
+      say: 'One search covers 180+ portals: GeM, eProcure, every state portal and PSUs. You stop checking portals one by one.' },
+    matches: { show: ['Morning matches: up to 10 tenders that fit, emailed by 8 AM, with the reasons', 'The saved-search email for new tenders', 'How many days are left on a tender published this week'],
+      say: 'New tenders reach you the morning they appear, so you have weeks to prepare, not days.' },
+    eligibility: { show: ['Tender summary: buyer, value, dates, EMD, who can bid, documents list (point out MSE EMD exemption)', 'Fit check: each rule marked met, likely or to confirm', 'Deep analysis: every page read, each fact with its page number'],
+      say: 'You know if you qualify before you spend a rupee on papers, and you can check every answer on its page.' },
+    chat: { show: [`Ask Atlenza AI: "Which ${sector} tenders in ${place} fit us this week?"`, 'Ask about one tender: "Do we qualify?"', 'Organisation page for one buyer: what it buys and how often', 'Claude and ChatGPT add-on: the same answers inside their AI chat'],
+      say: 'Ask in your own words, the way you would ask a colleague.' },
+    docs: { show: ['TenderDesk: download all tender documents in one click', 'Papers checklist built from the tender', 'Bid plan worked back from the last date, with deadline reminders twice a day', 'Bid or no-bid record with the reason'],
+      say: 'Nothing missed, nothing late. The papers and dates for every bid sit in one place.' },
+    competitors: { show: [`Who else will bid with ${buyersTxt}`, 'One competitor profile: where they bid, win and lose, and at what price', 'Track that competitor and show the alert it sends'],
+      say: 'You see who you are up against before you bid, not after the result.' },
+    ranges: { show: ['Price benchmarks: prices that won past tenders of this kind', `Buyer history for ${buyers[0] || 'one buyer they know'}: every past result`, 'Talk through a sensible quote range for one live tender'],
+      say: 'You quote from prices that actually won, not from guesses. One well-priced tender pays for the plan.' },
+  };
+}
+function offerHtml(l, extraFocus) {
+  const rec = l.offer_plan || 'Max';
+  const fallback = rec === 'Custom' ? 'Max' : rec === 'Max' ? 'Plus' : 'Max';
+  const lines = {
+    Plus: '"Start with Plus at ₹4,999 a year. When you want competitor prices, move to Max and pay only the difference."',
+    Max: '"₹10,000 more than Plus gets you who else bids and the prices that won. One well-priced tender covers it."',
+    Custom: '"Your team bids on many tenders. Let\'s start you on Max today, and Preetham will build Custom around your team: more people, your limits, Claude and ChatGPT included."',
+  };
+  const card = (k) => `<div class="plan-card ${k === rec ? 'rec' : ''}">
+      <div class="pc-top">${k === rec ? '<span class="chip prio-hot">Offer this</span>' : k === fallback ? '<span class="chip prio-other">Fallback</span>' : ''}</div>
+      <h5>${k}</h5><div class="pc-price">${esc(PLANS_INFO[k].price)}</div><div class="muted small">${esc(PLANS_INFO[k].who)}</div>
+      <ul>${PLANS_INFO[k].gets.map((g) => `<li>${esc(g)}</li>`).join('')}</ul></div>`;
+  return `<div class="dcard offer-card"><div class="dhead"><h4>💎 What to offer them</h4></div>
+    <div class="plan-grid">${['Plus', 'Max', 'Custom'].map(card).join('')}</div>
+    <div class="say"><span class="k">Say</span>${esc(lines[rec])}</div>
+    ${extraFocus.length ? `<ul class="fl">${extraFocus.map((f) => `<li>⭐ ${esc(f)}</li>`).join('')}</ul>` : ''}
+    <div class="addon"><b>Add-on:</b> Atlenza in Claude and ChatGPT, ₹9,999 a year on Plus or Max (included in Custom). Offer it if they liked asking questions in chat.</div>
+    <div class="muted small" style="margin-top:8px"><b>Risk reducers:</b> paid once a year by UPI, card or net banking, invoice in their company's name; does not renew by itself; full refund within 7 days of the first payment.</div>
+  </div>`;
+}
+function pitchHtml(l) {
+  const opener = blank(l.script) ? '' : String(l.script).split(/\n\s*\n/)[0].replace(/^OPEN:\s*/, '');
+  const hooks = [
+    !blank(l.likely_pain) && `<div class="hook"><span class="k">Their pain</span>${esc(l.likely_pain)}</div>`,
+    !blank(l.offer) && `<div class="hook hl"><span class="k">What wins them</span>${esc(l.offer)}</div>`,
+    opener && `<div class="hook"><span class="k">Open the call with</span>${esc(opener)}</div>`,
+    !blank(l.language_notes) && `<div class="hook"><span class="k">Language / notes</span>${esc(l.language_notes)}</div>`,
+  ].filter(Boolean);
+  const { out, rest } = focusByStep(l);
+  const steps = flowSteps(l);
+  const flow = FLOW.map((st, i) => {
+    const d = steps[st.k], f = out[st.k] || [];
+    return `<div class="step ${f.length ? 'key' : ''}">
+      <div class="st-head"><span class="st-n">${i + 1}</span><b>${esc(st.n)}</b>${st.premium ? '<span class="chip prio-plans">💎 Max</span>' : ''}${f.length ? '<span class="chip prio-hot">⭐ Focus</span>' : ''}</div>
+      ${f.length ? `<ul class="fl">${f.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      <div class="mini-lab">Show</div><ul class="show">${d.show.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${d.extra || ''}
+      <div class="say"><span class="k">What they need to hear</span>"${esc(d.say)}"</div>
+    </div>`;
+  }).join('');
+  return `${hooks.length ? `<div class="hooks">${hooks.join('')}</div>` : ''}
+    <div class="dcard"><div class="dhead"><h4>🎬 Demo flow: what to show and what to say</h4><span class="muted small">⭐ = focus for this company · 💎 = Max feature</span></div>
+      <div class="flow">${flow}</div></div>
+    ${offerHtml(l, rest)}`;
+}
+
 function demoHtml(l) {
   const items = l._demo, done = items.filter((x) => x.done).length;
   const head = canEdit()
@@ -772,9 +876,9 @@ function demoHtml(l) {
     </form>
     <div class="row" style="margin-top:6px"><button class="btn ghost" type="button" id="demo-suggest">✨ Fill from their tenders and pitch</button>
       <span class="muted small">Adds their tenders, matching Atlenza features and their services. You can remove anything.</span></div>` : '';
-  return `${setupHtml(l)}<div class="demo-top" style="margin-top:14px">${head}</div>
+  return `<div class="demo-top">${head}</div>${pitchHtml(l)}<div class="dcard"><div class="dhead"><h4>✅ Demo checklist</h4></div>
     ${items.length ? `<div class="progress"><span style="width:${(done / items.length) * 100}%"></span></div><p class="muted small">${done} of ${items.length} points covered</p>` : ''}
-    ${groups}${add}`;
+    ${groups}${add}</div>`;
 }
 function suggestDemo(l) {
   const have = new Set(l._demo.map((x) => x.kind + '|' + x.title.toLowerCase()));
@@ -904,7 +1008,6 @@ function viewHtml(l) {
     fact('Last contact', l._last && `${fmtDate(l._last, true)} (${ago(l._last)})`), fact('Interactions', String(l._touches)), fact('Next step', l.next_step),
     fact('Demo', l.demo_at && fmtDate(l.demo_at, true))].join('');
   const about = [block('Their tender to mention', l.tender_to_mention, 'hl full'), block('What they do', l.what_they_do), block('More open tenders that fit', l.more_tenders)].join('');
-  const pitch = [block('Likely pain', l.likely_pain), block('What to offer them', l.offer), block('Language / notes', l.language_notes, 'full')].join('');
   const last = l._ix[0];
   const nTab = (k) => k === 'interactions' ? l._touches : k === 'demo' ? l._demo.length : '';
   const tabs = `<div class="tabs">${TABS.map((t) => `<button type="button" data-tab="${t.k}" class="${tab === t.k ? 'on' : ''}">${esc(t.l)}${nTab(t.k) ? ` <span class="cnt">${nTab(t.k)}</span>` : ''}</button>`).join('')}</div>`;
@@ -918,7 +1021,6 @@ function viewHtml(l) {
   if (tab === 'interactions') body = `<div class="sec">${canEdit() ? logFormHtml(l) : ''}${timelineHtml(l)}</div>`;
   if (tab === 'demo') body = `<div class="sec">${demoHtml(l)}</div>`;
   if (tab === 'atlenza') body = `<div class="sec">${usageHtml(l, true)}</div>`;
-  if (tab === 'pitch') body = `<div class="sec">${pitch ? `<div class="blocks">${pitch}</div>` : ''}${!blank(l.script) ? `<div style="margin-top:8px">${scriptHtml(l.script)}</div>` : ''}${!pitch && blank(l.script) ? '<p class="muted small">No pitch notes yet.</p>' : ''}</div>`;
   if (tab === 'details') body = `<div class="sec">${detailsHtml(l)}</div>`;
   return tabs + body;
 }
@@ -935,6 +1037,7 @@ function formHtml(l) {
     else if (f.type === 'list') input = `<input id="${id}" name="${f.k}" list="${id}-list" value="${esc(v)}" placeholder="Pick or type"><datalist id="${id}-list">${f.opts.map((o) => `<option value="${esc(o)}">`).join('')}</datalist>`;
     else if (f.type === 'date') input = `<input id="${id}" name="${f.k}" type="date" value="${esc(v || '')}">`;
     else if (f.type === 'datetime') input = `<input id="${id}" name="${f.k}" type="datetime-local" value="${esc(toLocalInput(v))}">`;
+    else if (f.type === 'select') input = `<select id="${id}" name="${f.k}">${f.options.map((o) => `<option value="${esc(o)}" ${o === (v || '') ? 'selected' : ''}>${esc(o || 'Not set (Max)')}</option>`).join('')}</select>`;
     else if (f.type === 'num') input = `<input id="${id}" name="${f.k}" type="number" min="0" step="1" value="${v ?? ''}">`;
     else if (f.type === 'bool') input = `<select id="${id}" name="${f.k}"><option value="" ${v == null ? 'selected' : ''}>Not known</option><option value="true" ${v === true ? 'selected' : ''}>Yes</option><option value="false" ${v === false ? 'selected' : ''}>No</option></select>`;
     else input = `<input id="${id}" name="${f.k}" type="${f.type === 'email' ? 'email' : f.type === 'tel' ? 'tel' : f.type === 'url' ? 'url' : 'text'}" value="${esc(v)}" ${f.type === 'url' ? 'placeholder="https://"' : ''} ${f.req ? 'required' : ''}>`;

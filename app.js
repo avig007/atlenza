@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=17';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=18';
 
 /* ================= constants ================= */
 const STAGES = [
@@ -66,6 +66,10 @@ const FIELDS = [
   { sec: 'Demo', k: 'demo_at', l: 'Demo date and time', type: 'datetime' },
   { sec: 'Demo', k: 'demo_by', l: 'Demo given by', type: 'owner' },
   { sec: 'Demo', k: 'demo_goal', l: 'Goal of the demo', type: 'area' },
+  { sec: 'Demo', k: 'demo_services', l: 'Services offered for their Atlenza profile (comma separated)', type: 'area' },
+  { sec: 'Demo', k: 'demo_keywords', l: 'Keywords / specialisations for their profile (comma separated)', type: 'area' },
+  { sec: 'Demo', k: 'demo_bid_as', l: 'How they bid (Contractor, Manufacturer / OEM, Authorised dealer / reseller, Service provider, Consultant)' },
+  { sec: 'Demo', k: 'demo_focus', l: 'What to focus on while presenting (one point per line)', type: 'area', rows: 5 },
   { sec: 'About them', k: 'tender_to_mention', l: 'Their tender to mention', type: 'area' },
   { sec: 'About them', k: 'more_tenders', l: 'More open tenders that fit', type: 'area' },
   { sec: 'Pitch', k: 'likely_pain', l: 'Likely pain', type: 'area' },
@@ -178,7 +182,7 @@ function demoApi() {
     di(1, 'Service', 'Government portals'), di(1, 'Service', 'e-Office implementation'),
     di(1, 'Other', 'Ask who else in the team bids'),
   ];
-  Object.assign(leads[0], { act_searches: 22, act_opens: 9, act_downloads: 3, act_eligibility: 2, act_saved_searches: 1, act_profile_done: false, act_saw_plans: true, plan: 'Free', demo_at: new Date(now + day).toISOString(), demo_by: 'caller@example.com', demo_goal: 'Show eligibility checks across all 3 lots.', website: 'https://example.com', web_summary: 'Sample summary: software services firm building portals for state departments.', web_sources: 'https://example.com/about', tender_fit: 'State e-governance portals, application maintenance and digitisation projects, ₹50 L–₹5 Cr.', tender_keywords: 'e-governance, portal development, software AMC, digitisation', research_note: 'Sample data.', researched_at: new Date().toISOString() });
+  Object.assign(leads[0], { act_searches: 22, act_opens: 9, act_downloads: 3, act_eligibility: 2, act_saved_searches: 1, act_profile_done: false, act_saw_plans: true, plan: 'Free', demo_at: new Date(now + day).toISOString(), demo_by: 'caller@example.com', demo_goal: 'Show eligibility checks across all 3 lots.', website: 'https://example.com', web_summary: 'Sample summary: software services firm building portals for state departments.', web_sources: 'https://example.com/about', tender_fit: 'State e-governance portals, application maintenance and digitisation projects, ₹50 L–₹5 Cr.', tender_keywords: 'e-governance, portal development, software AMC, digitisation', research_note: 'Sample data.', researched_at: new Date().toISOString(), demo_services: 'software development, web portal, application support, software AMC', demo_keywords: 'e-governance, digitisation, Telangana IT', demo_bid_as: 'Service provider', demo_focus: 'Fit check on one multi-lot RFP\nDeep analysis with page numbers\nWho else bids, and the prices that won' });
   Object.assign(leads[4], { act_searches: 36, act_opens: 11, act_downloads: 2, act_saved_searches: 1, act_profile_done: true });
   const team = [{ email: 'demo@example.com', role: 'admin' }, { email: 'caller@example.com', role: 'editor' }, { email: 'manager@example.com', role: 'viewer' }];
   return {
@@ -725,6 +729,21 @@ function closesHtml(d) {
   const cls = days < 0 ? 'closed' : days <= 3 ? 'soon' : '';
   return `<span class="closes ${cls}">${days < 0 ? 'Closed ' + esc(fmtDate(d)) + ': swap for a live one' : 'Closes ' + esc(fmtDate(d)) + (days <= 3 ? ` (${days === 0 ? 'today' : days + ' day' + (days > 1 ? 's' : '')})` : '')}</span>`;
 }
+const splitList = (v) => String(v || '').split(',').map((x) => x.trim()).filter(Boolean);
+function setupHtml(l) {
+  const svc = splitList(l.demo_services), kw = splitList(l.demo_keywords), bid = splitList(l.demo_bid_as);
+  const focus = String(l.demo_focus || '').split('\n').map((x) => x.trim()).filter(Boolean);
+  const chips = (list) => `<div class="kw">${list.map((k) => `<button type="button" class="kw-chip" data-copy="${esc(k)}" title="Copy">${esc(k)}</button>`).join('')}</div>`;
+  const empty = canEdit() ? 'Not set yet. Use Edit details, Demo section.' : 'Not set yet.';
+  return `<div class="dcard focus-card"><div class="dhead"><h4>🎯 Focus while presenting</h4></div>
+      ${focus.length ? `<ol class="focus">${focus.map((f) => `<li>${esc(f)}</li>`).join('')}</ol>` : `<p class="muted small">${empty}</p>`}</div>
+    <div class="dcard setup-card"><div class="dhead"><h4>🛠️ Set up their Atlenza profile for the demo</h4></div>
+      <p class="muted small">Company → Company information. Tap a chip to copy it, then paste it in Atlenza and press Enter. Add each one separately.</p>
+      <div class="setup-sec"><b>Services offered</b> <span class="muted small">${svc.length}/20</span>${svc.length ? chips(svc) : `<p class="muted small">${empty}</p>`}</div>
+      <div class="setup-sec"><b>Keywords / specialisations</b> <span class="muted small">${kw.length}/30</span>${kw.length ? chips(kw) : `<p class="muted small">${empty}</p>`}</div>
+      <div class="setup-sec"><b>How they bid</b>${bid.length ? `<div class="kw">${bid.map((b) => `<span class="chip prio-fit">✓ ${esc(b)}</span>`).join('')}</div>` : `<p class="muted small">${empty}</p>`}</div>
+    </div>`;
+}
 function demoHtml(l) {
   const items = l._demo, done = items.filter((x) => x.done).length;
   const head = canEdit()
@@ -753,7 +772,7 @@ function demoHtml(l) {
     </form>
     <div class="row" style="margin-top:6px"><button class="btn ghost" type="button" id="demo-suggest">✨ Fill from their tenders and pitch</button>
       <span class="muted small">Adds their tenders, matching Atlenza features and their services. You can remove anything.</span></div>` : '';
-  return `<div class="demo-top">${head}</div>
+  return `${setupHtml(l)}<div class="demo-top" style="margin-top:14px">${head}</div>
     ${items.length ? `<div class="progress"><span style="width:${(done / items.length) * 100}%"></span></div><p class="muted small">${done} of ${items.length} points covered</p>` : ''}
     ${groups}${add}`;
 }
@@ -969,7 +988,7 @@ $('#d-view').addEventListener('click', async (e) => {
   if (e.target.closest('#do-research')) { runResearch(state.editing); return; }
   if (e.target.closest('#t-logcall')) { const l = state.editing; openLogCall(); lcPick(l); return; }
   const cp = e.target.closest('[data-copy]');
-  if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copy); toast(`Copied "${cp.dataset.copy}". Paste it into Atlenza search.`); } catch (err) { toast(cp.dataset.copy); } return; }
+  if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copy); toast(`Copied "${cp.dataset.copy}". Paste it into Atlenza.`); } catch (err) { toast(cp.dataset.copy); } return; }
   const tb = e.target.closest('[data-tab]');
   if (tb) { state.tab = tb.dataset.tab; paintDrawer(); return; }
   const dd = e.target.closest('[data-del-demo]');

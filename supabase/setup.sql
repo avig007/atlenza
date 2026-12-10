@@ -181,3 +181,6 @@ create trigger keep_one_admin before update or delete on public.approved_emails
 
 -- 10. Web research: website, web_summary, web_sources, tender_fit, tender_keywords, research_note,
 --     researched_at, research_status columns; edge function supabase/functions/research-company.
+
+-- 11. Demo setup per company (Demo plan tab)
+-- alter table public.leads add column if not exists demo_services text, add column if not exists demo_keywords text, add column if not exists demo_bid_as text, add column if not exists demo_focus text;

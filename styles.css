@@ -635,3 +635,11 @@ td .sub{font-size:13.5px}
   .dcard{padding:16px}
   .login-card{padding:30px 24px}
 }
+
+/* demo setup */
+.focus-card{border-color:color-mix(in srgb,var(--accent) 35%,var(--line));background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 7%,var(--card)),var(--card) 70%)}
+.focus{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px;font-size:15px}
+.focus li::marker{color:var(--accent);font-weight:800}
+.setup-sec{margin-top:14px}
+.setup-sec > b{font-size:14px}
+.setup-card .kw{margin-top:6px}

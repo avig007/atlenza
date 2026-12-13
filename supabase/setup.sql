@@ -184,3 +184,15 @@ create trigger keep_one_admin before update or delete on public.approved_emails
 
 -- 11. Demo setup per company (Demo plan tab)
 -- alter table public.leads add column if not exists demo_services text, add column if not exists demo_keywords text, add column if not exists demo_bid_as text, add column if not exists demo_focus text;
+
+-- 12. Daily copy to AWS (see aws/README.md). Run after the aws-sync secrets are set.
+-- create extension if not exists pg_cron;
+-- create extension if not exists pg_net;
+-- select vault.create_secret('<SYNC_TOKEN>', 'aws_sync_token');
+-- select cron.schedule('atlenza-aws-snapshot', '30 20 * * *',  -- 20:30 UTC = 02:00 IST
+--   $$ select net.http_post(
+--        url := 'https://edovuibexhghxgigirpi.supabase.co/functions/v1/aws-sync',
+--        headers := jsonb_build_object('content-type','application/json',
+--          'x-sync-token', (select decrypted_secret from vault.decrypted_secrets where name = 'aws_sync_token')),
+--        body := '{"mode":"snapshot"}'::jsonb,
+--        timeout_milliseconds := 60000) $$);

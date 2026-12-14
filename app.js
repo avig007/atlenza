@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=20';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=21';
 
 /* ================= constants ================= */
 const STAGES = [
@@ -197,6 +197,7 @@ function demoApi() {
       const n = { ...l, id: ++id }; leads.push(n); return structuredClone(n);
     },
     async deleteLead(lid) { const i = leads.findIndex((x) => x.id === lid); if (i >= 0) leads.splice(i, 1); },
+    async insertLeads(rows) { const now = new Date().toISOString(); return rows.map((r) => { const n = { status: 'Not called', ...r, id: ++id, created_at: now, updated_at: now }; leads.push(n); return structuredClone(n); }); },
     async addInteraction(x) {
       const row = { ...x, id: ++iid, by_email: 'demo@example.com', happened_at: x.happened_at || new Date().toISOString() };
       interactions.push(row);
@@ -261,6 +262,11 @@ async function supaApi() {
                 : ok(await sb.from('leads').insert(rest).select().single());
     },
     async deleteLead(id) { ok(await sb.from('leads').delete().eq('id', id)); },
+    async insertLeads(rows) {
+      const out = [];
+      for (let i = 0; i < rows.length; i += 200) out.push(...ok(await sb.from('leads').insert(rows.slice(i, i + 200)).select()));
+      return out;
+    },
     async addInteraction(x) { ok(await sb.from('interactions').insert(x)); },
     async deleteInteraction(id) { ok(await sb.from('interactions').delete().eq('id', id)); },
     listDemoItems: () => all(() => sb.from('demo_items').select('*').order('position').order('id')),
@@ -396,7 +402,7 @@ async function enterApp(me) {
   $('#role').textContent = ROLE_LABEL[me.role] || me.role;
   $('#btn-access').classList.toggle('hidden', !isAdmin());
   $('#btn-add').classList.toggle('hidden', !canEdit());
-  $('#btn-logcall').classList.toggle('hidden', !canEdit());
+  $('#btn-logcall').classList.toggle('hidden', !canEdit()); $('#btn-import').classList.toggle('hidden', !canEdit()); $('#btn-import2').classList.toggle('hidden', !canEdit());
   show('#app');
   setView(state.view);
   if (location.hash.includes('access_token')) history.replaceState(null, '', location.pathname + location.search);
@@ -424,7 +430,7 @@ async function recheckMe() {
   if (!me || !me.approved) { toast('Your access was removed.'); setTimeout(() => api.signOut(), 1500); return; }
   if (me.role !== state.me.role) {
     state.me = me; $('#role').textContent = ROLE_LABEL[me.role] || me.role;
-    $('#btn-access').classList.toggle('hidden', !isAdmin()); $('#btn-add').classList.toggle('hidden', !canEdit()); $('#btn-logcall').classList.toggle('hidden', !canEdit());
+    $('#btn-access').classList.toggle('hidden', !isAdmin()); $('#btn-add').classList.toggle('hidden', !canEdit()); $('#btn-logcall').classList.toggle('hidden', !canEdit()); $('#btn-import').classList.toggle('hidden', !canEdit()); $('#btn-import2').classList.toggle('hidden', !canEdit());
     toast(`Your access is now ${ROLE_LABEL[me.role]}.`);
   }
 }
@@ -1323,6 +1329,352 @@ async function runResearch(lead, quiet) {
   if (local) local.research_status = null;
   await liveRefresh();
 }
+
+/* ================= import (CSV, Excel, TSV, JSON, pasted rows) ================= */
+// Everything is read in the browser. Only the rows the editor confirms are written to the tracker.
+const IM_EXTRA = [
+  { k: 'id', l: 'Tracker # (matches an existing company)' },
+  { k: 'call_date', l: 'Call date', type: 'date' },
+  { k: 'result', l: 'Call result', type: 'area' },
+  { k: 'objection', l: 'Objection', type: 'area' },
+];
+const IM_TARGETS = [...IM_EXTRA, ...FIELDS.filter((f) => f.k !== 'id')];
+const imNorm = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const IM_ALIAS = {
+  id: ['#', 'id', 'trackerid', 'trackerno'],
+  company: ['company', 'companyname', 'firm', 'firmname', 'organisation', 'organization', 'business', 'businessname', 'bidder', 'vendor', 'agency'],
+  name: ['name', 'contact', 'contactperson', 'contactname', 'person', 'fullname', 'pointofcontact', 'poc', 'representative'],
+  phone: ['phone', 'mobile', 'mobileno', 'mobilenumber', 'phoneno', 'phonenumber', 'contactno', 'contactnumber', 'number', 'whatsapp', 'mob', 'cell'],
+  email: ['email', 'emailid', 'mail', 'emailaddress', 'mailid'],
+  location: ['location', 'city', 'address', 'state', 'place', 'district', 'region'],
+  website: ['website', 'web', 'url', 'site', 'websiteurl'],
+  sector: ['sector', 'industry', 'category', 'kindofwork', 'segment'],
+  source: ['source', 'leadsource', 'howwefoundthem', 'channelsource'],
+  priority: ['priority'],
+  status: ['status', 'stage', 'leadstatus'],
+  owner: ['owner', 'assignedto', 'assigned', 'caller', 'salesperson', 'rep'],
+  follow_up_at: ['followup', 'followupdate', 'nextfollowup', 'callbackdate', 'followupon'],
+  next_step: ['nextstep', 'nextaction', 'action'],
+  what_they_do: ['whattheydo', 'about', 'description', 'businessdescription', 'services', 'work', 'products'],
+  tender_keywords: ['keywords', 'tenderkeywords'],
+  signed_up: ['signedup', 'signupdate', 'registered', 'registeredon', 'joined', 'joinedon'],
+  last_active: ['lastactive', 'lastseen', 'lastlogin'],
+  plan: ['plan', 'currentplan'],
+  activity: ['notes', 'note', 'remarks', 'comments', 'comment', 'activity', 'othernotes'],
+  result: ['result', 'callresult', 'outcome', 'response'],
+  objection: ['objection', 'objections'],
+  call_date: ['calldate', 'calledon', 'lastcalled'],
+};
+function imGuess(header, used) {
+  const n = imNorm(header);
+  if (!n) return '';
+  for (const t of IM_TARGETS) if (!used.has(t.k) && (imNorm(t.l) === n || imNorm(t.k) === n)) return t.k;
+  for (const [k, al] of Object.entries(IM_ALIAS)) if (!used.has(k) && al.includes(n)) return k;
+  for (const [k, al] of Object.entries(IM_ALIAS)) if (!used.has(k) && al.some((a) => a.length > 4 && n.includes(a))) return k;
+  return '';
+}
+
+/* --- readers --- */
+function imParseDelimited(text) {
+  text = text.replace(/^﻿/, '');
+  const first = text.split(/\r?\n/, 1)[0] || '';
+  const count = (c) => first.split(c).length;
+  const d = [',', '\t', ';', '|'].sort((a, b) => count(b) - count(a))[0];
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c;
+    } else if (c === '"' && cell === '') q = true;
+    else if (c === d) { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((r) => r.some((c) => String(c).trim() !== ''));
+}
+async function imUnzip(buf) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder();
+  let e = buf.byteLength - 22;
+  while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('This does not look like an .xlsx file.');
+  const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true);
+  const files = {};
+  for (let i = 0; i < n; i++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true);
+    const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+    files[dec.decode(u8.subarray(p + 46, p + 46 + nl))] = { method, size, lo };
+    p += 46 + nl + xl + cl;
+  }
+  return async (name) => {
+    const f = files[name]; if (!f) return null;
+    const start = f.lo + 30 + dv.getUint16(f.lo + 26, true) + dv.getUint16(f.lo + 28, true);
+    const data = u8.slice(start, start + f.size);
+    if (f.method === 0) return dec.decode(data);
+    if (f.method !== 8) throw new Error('Unsupported compression in this .xlsx file.');
+    const out = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+    return dec.decode(out);
+  };
+}
+async function imReadXlsx(buf) {
+  const get = await imUnzip(buf);
+  const xml = (t) => new DOMParser().parseFromString(t, 'application/xml');
+  const tags = (node, name) => [...node.getElementsByTagNameNS('*', name)];
+  const shared = [];
+  const ss = await get('xl/sharedStrings.xml');
+  if (ss) for (const si of tags(xml(ss), 'si')) shared.push(tags(si, 't').map((t) => t.textContent).join(''));
+  const wb = xml(await get('xl/workbook.xml') || '<x/>');
+  const rels = xml(await get('xl/_rels/workbook.xml.rels') || '<x/>');
+  const target = {};
+  for (const r of tags(rels, 'Relationship')) target[r.getAttribute('Id')] = r.getAttribute('Target');
+  const sheets = [];
+  for (const sh of tags(wb, 'sheet')) {
+    const rid = sh.getAttribute('r:id') || sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+    let path = target[rid] || ''; path = path.startsWith('/') ? path.slice(1) : 'xl/' + path.replace(/^\.\//, '');
+    sheets.push({ name: sh.getAttribute('name'), path });
+  }
+  const colIdx = (ref) => { let n = 0; for (const ch of ref.replace(/\d+/g, '')) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+  const out = [];
+  for (const s of sheets) {
+    const doc = await get(s.path); if (!doc) continue;
+    const rows = [];
+    for (const r of tags(xml(doc), 'row')) {
+      const row = [];
+      for (const c of tags(r, 'c')) {
+        const t = c.getAttribute('t'), v = tags(c, 'v')[0]?.textContent ?? '';
+        let val = v;
+        if (t === 's') val = shared[+v] ?? '';
+        else if (t === 'inlineStr') val = tags(c, 't').map((x) => x.textContent).join('');
+        else if (t === 'b') val = v === '1' ? 'TRUE' : 'FALSE';
+        const ref = c.getAttribute('r'); row[ref ? colIdx(ref) : row.length] = val;
+      }
+      rows.push(Array.from(row, (x) => x ?? ''));
+    }
+    out.push({ name: s.name, rows: rows.filter((r) => r.some((c) => String(c).trim() !== '')) });
+  }
+  return out;
+}
+function imFromJson(text) {
+  let data = JSON.parse(text);
+  if (!Array.isArray(data)) data = data.data || data.rows || data.items || data.companies || Object.values(data).find(Array.isArray) || [];
+  data = data.filter((x) => x && typeof x === 'object');
+  const keys = [...new Set(data.flatMap((o) => Object.keys(o)))];
+  return [keys, ...data.map((o) => keys.map((k) => (o[k] == null ? '' : typeof o[k] === 'object' ? JSON.stringify(o[k]) : String(o[k]))))];
+}
+
+/* --- value cleaning --- */
+function imDate(v, withTime) {
+  const s = String(v ?? '').trim(); if (!s) return null;
+  let d = null;
+  if (/^\d{4,5}(\.\d+)?$/.test(s) && +s > 20000 && +s < 80000) d = new Date(Date.UTC(1899, 11, 30) + +s * 864e5); // Excel serial date
+  else {
+    const m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})(?:[ T,]+(\d{1,2}):(\d{2})\s*(am|pm)?)?/i); // Indian day/month/year
+    if (m) {
+      let [, dd, mm, yy, hh, mi, ap] = m; yy = +yy < 100 ? 2000 + +yy : +yy; hh = +(hh || 0);
+      if (ap) hh = (hh % 12) + (/pm/i.test(ap) ? 12 : 0);
+      d = new Date(yy, +mm - 1, +dd, hh, +(mi || 0));
+      if (withTime && !m[4]) d.setHours(10, 0);
+    } else { const t = Date.parse(s); if (!Number.isNaN(t)) d = new Date(t); }
+  }
+  if (!d || Number.isNaN(+d)) return undefined;
+  if (!withTime) { const z = new Date(d.getTime() - d.getTimezoneOffset() * 6e4); return z.toISOString().slice(0, 10); }
+  return d.toISOString();
+}
+function imValue(f, raw) {
+  const s = String(raw ?? '').trim();
+  if (s === '') return null;
+  switch (f.type) {
+    case 'num': { const n = parseInt(s.replace(/[, ]/g, ''), 10); return Number.isNaN(n) ? undefined : n; }
+    case 'bool': return /^(y|yes|true|1|done|✓)$/i.test(s) ? true : /^(n|no|false|0)$/i.test(s) ? false : undefined;
+    case 'date': return imDate(s, false);
+    case 'datetime': return imDate(s, true);
+    case 'stage': return STAGES.find((x) => x.k.toLowerCase() === s.toLowerCase())?.k ?? undefined;
+    case 'priority': return PRIORITIES.find((x) => x.toLowerCase() === s.toLowerCase()) ?? (/hot/i.test(s) ? PRIORITIES[0] : /backup/i.test(s) ? 'Backup' : undefined);
+    case 'owner': return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s) ? s.toLowerCase() : undefined;
+    case 'url': return /^https?:\/\//i.test(s) ? s : /^[\w-]+(\.[\w-]+)+/.test(s) ? 'https://' + s : undefined;
+    default:
+      if (f.k === 'id') { const n = parseInt(s, 10); return Number.isNaN(n) ? undefined : n; }
+      if (f.k === 'email') return /@/.test(s) ? s.toLowerCase() : undefined;
+      if (f.k === 'phone') return /^\d+(\.\d+)?e\+?\d+$/i.test(s) ? String(BigInt(Math.round(+s))) : s; // Excel scientific notation
+      return s;
+  }
+}
+const imCo = (s) => imNorm(String(s || '').replace(/\b(pvt|private|ltd|limited|llp|co|company|the|and|&)\b\.?/gi, ''));
+
+/* --- the window --- */
+const im = { name: '', sheets: [], sheet: 0, rows: [], map: [], plan: null };
+function openImport() {
+  if (!canEdit()) return;
+  im.rows = []; $('#im-file').value = ''; $('#im-text').value = '';
+  $('#im-pick').classList.remove('hidden'); $('#im-map').classList.add('hidden');
+  $('#import').classList.remove('hidden');
+}
+const closeImport = () => $('#import').classList.add('hidden');
+$('#btn-import').onclick = openImport;
+$('#btn-import2').onclick = () => { $('#menu').classList.remove('open'); openImport(); };
+$('#im-close').onclick = closeImport;
+$('#import').addEventListener('click', (e) => { if (e.target.id === 'import') closeImport(); });
+$('#im-back').onclick = () => { $('#im-pick').classList.remove('hidden'); $('#im-map').classList.add('hidden'); };
+$('#im-template').onclick = () => {
+  const head = ['Company', 'Contact person', 'Phone', 'Email', 'Location', 'Website', 'Sector', 'Stage', 'Priority', 'Assigned to', 'Next step', 'What they do', 'Notes'];
+  const ex = ['Example Infra Pvt Ltd', 'Ravi Kumar', '+91 98xxxxxx10', 'ravi@example.com', 'Jaipur, Rajasthan', 'example.com', 'Civil & roads', 'Not called', 'Good fit', '', 'Call on Monday', 'Road and drain contractor', 'Met at expo'];
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + head.join(',') + '\n' + ex.map((c) => (c.includes(',') ? `"${c}"` : c)).join(',') + '\n'], { type: 'text/csv' }));
+  a.download = 'atlenza-import-template.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+async function imLoadFile(file) {
+  try {
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    if (file.size > 10 * 1024 * 1024) throw new Error('That file is over 10 MB. Split it into smaller files.');
+    if (ext === 'xls') throw new Error('Old .xls files can’t be read here. Open it in Excel or Google Sheets and save it as .xlsx or .csv.');
+    let sheets;
+    if (ext === 'xlsx' || ext === 'xlsm') sheets = await imReadXlsx(await file.arrayBuffer());
+    else if (ext === 'json') sheets = [{ name: 'JSON', rows: imFromJson(await file.text()) }];
+    else sheets = [{ name: 'Sheet', rows: imParseDelimited(await file.text()) }];
+    imStart(file.name, sheets);
+  } catch (e) { toast(e.message || 'Could not read that file.', 6000); }
+}
+function imStart(name, sheets) {
+  sheets = sheets.filter((s) => s.rows.length > 1);
+  if (!sheets.length) { toast('No rows found. The first row should be column names, with data below it.', 6000); return; }
+  im.name = name; im.sheets = sheets; im.sheet = 0;
+  const sel = $('#im-sheet');
+  sel.innerHTML = sheets.map((s, i) => `<option value="${i}">${esc(s.name)} (${s.rows.length - 1} rows)</option>`).join('');
+  sel.classList.toggle('hidden', sheets.length < 2);
+  $('#im-fname').textContent = name;
+  $('#im-status').innerHTML = STAGES.map((s) => `<option>${esc(s.k)}</option>`).join('');
+  $('#im-priority').innerHTML = PRIORITIES.map((p) => `<option ${p === 'Good fit' ? 'selected' : ''}>${esc(p)}</option>`).join('');
+  $('#im-owner').innerHTML = `<option value="">Unassigned</option>` + owners().map((o) => `<option>${esc(o)}</option>`).join('');
+  $('#im-sources').innerHTML = SOURCES.map((s) => `<option value="${esc(s)}">`).join('');
+  $('#im-source').value = `Import: ${name}`.slice(0, 80);
+  imSheet(0);
+  $('#im-pick').classList.add('hidden'); $('#im-map').classList.remove('hidden');
+}
+function imSheet(i) {
+  im.sheet = i; im.rows = im.sheets[i].rows;
+  const head = im.rows[0], used = new Set();
+  im.map = head.map((h) => { const k = imGuess(h, used); if (k) used.add(k); return k; });
+  const opts = (sel) => `<option value="">Don’t import</option>` + IM_TARGETS.map((t) => `<option value="${t.k}" ${t.k === sel ? 'selected' : ''}>${esc(t.l)}</option>`).join('');
+  $('#im-cols').innerHTML = head.map((h, c) => {
+    const ex = im.rows.slice(1).map((r) => r[c]).find((v) => String(v ?? '').trim() !== '') ?? '';
+    return `<tr><td><b>${esc(h || `Column ${c + 1}`)}</b></td><td class="muted">${esc(String(ex).slice(0, 40))}</td><td><select data-col="${c}">${opts(im.map[c])}</select></td></tr>`;
+  }).join('');
+  imPlan();
+}
+function imPlan() {
+  const map = im.map, dupMode = document.querySelector('input[name="im-dup"]:checked').value;
+  const byId = new Map(), byPhone = new Map(), byEmail = new Map(), byCo = new Map();
+  for (const l of state.leads) {
+    byId.set(l.id, l);
+    if (digits(l.phone).length === 10) byPhone.set(digits(l.phone), l);
+    if (l.email) byEmail.set(String(l.email).toLowerCase(), l);
+    if (imCo(l.company).length > 3) byCo.set(imCo(l.company), l);
+  }
+  const plan = { add: [], update: [], skip: [], bad: [], fixes: 0 };
+  const seen = new Set();
+  im.rows.slice(1).forEach((r, i) => {
+    const rec = {}; let fixes = 0;
+    map.forEach((k, c) => {
+      if (!k) return;
+      const f = IM_TARGETS.find((t) => t.k === k);
+      const v = imValue(f, r[c]);
+      if (v === undefined) { fixes++; return; }
+      if (v !== null && (rec[k] == null || rec[k] === '')) rec[k] = v;
+      else if (v !== null && typeof v === 'string' && f.type === 'area') rec[k] += '\n' + v;
+    });
+    plan.fixes += fixes;
+    if (!rec.company && !rec.name && !rec.phone && !rec.email && rec.id == null) { plan.bad.push({ row: i + 2, why: 'empty row' }); return; }
+    const key = rec.id != null ? `#${rec.id}` : digits(rec.phone).length === 10 ? `p${digits(rec.phone)}` : rec.email ? `e${rec.email}` : `c${imCo(rec.company)}`;
+    if (seen.has(key)) { plan.skip.push({ row: i + 2, why: 'repeated in the file' }); return; }
+    seen.add(key);
+    const match = (rec.id != null && byId.get(rec.id)) || (digits(rec.phone).length === 10 && byPhone.get(digits(rec.phone)))
+      || (rec.email && byEmail.get(rec.email)) || (imCo(rec.company).length > 3 && byCo.get(imCo(rec.company)));
+    if (rec.id != null && !match) { plan.bad.push({ row: i + 2, why: `tracker #${rec.id} not found` }); return; }
+    delete rec.id;
+    if (match) {
+      if (dupMode === 'skip') { plan.skip.push({ row: i + 2, why: `already in tracker (${match.company || match.name})` }); return; }
+      const patch = {};
+      for (const [k, v] of Object.entries(rec)) {
+        if (dupMode === 'fill' && !(match[k] == null || match[k] === '')) continue;
+        if (match[k] !== v) patch[k] = v;
+      }
+      if (Object.keys(patch).length) plan.update.push({ row: i + 2, lead: match, patch });
+      else plan.skip.push({ row: i + 2, why: 'nothing new' });
+      return;
+    }
+    plan.add.push({ row: i + 2, rec });
+  });
+  im.plan = plan;
+  const n = (x) => x.toLocaleString('en-IN');
+  $('#im-summary').innerHTML = `
+    <span class="chip prio-fit">${n(plan.add.length)} new</span>
+    <span class="chip prio-plans">${n(plan.update.length)} to update</span>
+    <span class="chip prio-other">${n(plan.skip.length + plan.bad.length)} skipped</span>
+    ${!map.includes('company') && !map.includes('name') ? '<p class="im-warn">No column is going into Company or Contact person. Match at least one.</p>' : ''}
+    ${plan.fixes ? `<p class="muted small">${n(plan.fixes)} values didn’t fit their field (for example a stage that isn’t on the list, or an unreadable date) and will be left blank.</p>` : ''}
+    ${plan.skip.length + plan.bad.length ? `<details class="small"><summary>Why rows are skipped</summary><ul>${[...plan.bad, ...plan.skip].slice(0, 40).map((x) => `<li>Row ${x.row}: ${esc(x.why)}</li>`).join('')}</ul></details>` : ''}`;
+  const cols = ['company', 'name', 'phone', 'email', 'location', 'status'].filter((k) => map.includes(k) || k === 'status');
+  const lab = (k) => IM_TARGETS.find((t) => t.k === k)?.l || k;
+  const sample = [...plan.add.slice(0, 4).map((x) => ({ tag: 'New', r: { status: $('#im-status').value, ...x.rec } })),
+    ...plan.update.slice(0, 2).map((x) => ({ tag: 'Update', r: { ...x.lead, ...x.patch } }))];
+  $('#im-preview').innerHTML = sample.length ? `<thead><tr><th></th>${cols.map((k) => `<th>${esc(lab(k))}</th>`).join('')}</tr></thead>
+    <tbody>${sample.map((s) => `<tr><td><span class="chip ${s.tag === 'New' ? 'prio-fit' : 'prio-plans'}">${s.tag}</span></td>${cols.map((k) => `<td>${esc(s.r[k] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody>` : '';
+  const total = plan.add.length + plan.update.length;
+  const go = $('#im-go');
+  go.disabled = !total || (!map.includes('company') && !map.includes('name'));
+  go.textContent = total ? `Import ${n(total)} ${total === 1 ? 'company' : 'companies'}` : 'Nothing to import';
+}
+$('#im-file').onchange = (e) => { const f = e.target.files[0]; if (f) imLoadFile(f); };
+const drop = $('#im-drop');
+['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', (e) => { const f = e.dataTransfer.files[0]; if (f) imLoadFile(f); });
+$('#im-use-text').onclick = () => {
+  const t = $('#im-text').value;
+  if (!t.trim()) return toast('Paste some rows first.');
+  imStart('Pasted rows', [{ name: 'Pasted', rows: imParseDelimited(t) }]);
+};
+$('#im-sheet').onchange = (e) => imSheet(+e.target.value);
+$('#im-cols').addEventListener('change', (e) => {
+  const s = e.target.closest('select[data-col]'); if (!s) return;
+  const c = +s.dataset.col, k = s.value;
+  if (k) im.map.forEach((x, i) => { if (x === k && i !== c) { im.map[i] = ''; $(`#im-cols select[data-col="${i}"]`).value = ''; } });
+  im.map[c] = k; imPlan();
+});
+$('#im-dup').addEventListener('change', imPlan);
+$('#im-status').addEventListener('change', imPlan);
+$('#im-go').onclick = async () => {
+  const plan = im.plan; if (!plan) return;
+  const go = $('#im-go'); go.disabled = true;
+  const defaults = { status: $('#im-status').value, priority: $('#im-priority').value, source: $('#im-source').value.trim() || null, owner: $('#im-owner').value || null };
+  let added = [], updated = 0, failed = 0;
+  try {
+    if (plan.add.length) {
+      go.textContent = `Adding ${plan.add.length}…`;
+      const rows = plan.add.map(({ rec }) => {
+        const r = { ...rec };
+        for (const [k, v] of Object.entries(defaults)) if (r[k] == null && v) r[k] = v;
+        if (!r.name) r.name = r.company ? 'Not given' : (r.email || r.phone || 'Not given');
+        return r;
+      });
+      added = await api.insertLeads(rows);
+    }
+    for (const [i, u] of plan.update.entries()) {
+      go.textContent = `Updating ${i + 1} of ${plan.update.length}…`;
+      try { await api.saveLead({ id: u.lead.id, ...u.patch }); updated++; } catch { failed++; }
+    }
+  } catch (e) {
+    toast(`Import stopped: ${e.message}. ${added.length} added before the error.`, 8000);
+    go.disabled = false; await reload(); return;
+  }
+  closeImport(); await reload();
+  toast(`Imported: ${added.length} new, ${updated} updated${failed ? `, ${failed} failed` : ''}.`, 5000);
+  if ($('#im-research').checked) {
+    const todo = added.filter((l) => !blank(l.company) || (l.email && !/@(gmail|yahoo|outlook|hotmail|rediffmail)\./i.test(l.email))).slice(0, 20);
+    for (const l of todo) await runResearch(l, true);
+  }
+};
 
 /* ================= export ================= */
 $('#btn-export').onclick = () => {

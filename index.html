@@ -21,9 +21,9 @@
     document.documentElement.dataset.theme = t;
   })();
 </script>
-<link rel="stylesheet" href="styles.css?v=20">
-<script src="vendor/supabase.js?v=20" defer></script>
-<script type="module" src="app.js?v=20"></script>
+<link rel="stylesheet" href="styles.css?v=21">
+<script src="vendor/supabase.js?v=21" defer></script>
+<script type="module" src="app.js?v=21"></script>
 <script>
   // If the app hasn't shown anything after 10 s, say so instead of leaving a blank page.
   setTimeout(function () {
@@ -90,11 +90,13 @@
       <span class="live" id="live" title="Changes by your team show up here automatically"><i></i>Live</span></div>
     <div class="top-actions">
       <button class="btn primary hidden" id="btn-logcall"><span class="plus">📞</span><span class="lbl"> Log a call</span></button>
+      <button class="btn ghost hidden" id="btn-import" title="Import companies from CSV, Excel or JSON"><span class="plus">📥</span><span class="lbl"> Import</span></button>
       <button class="btn ghost hidden" id="btn-add"><span class="plus">+</span><span class="lbl"> Add company</span></button>
       <button class="btn ghost icon" data-theme-toggle title="Switch light / dark" aria-label="Switch light or dark theme"><span class="sun">☀</span><span class="moon">☾</span></button>
       <button class="btn ghost icon menu-btn" id="menu-btn" aria-label="Menu">⋯</button>
       <div class="menu" id="menu">
         <div class="who"><span id="who"></span> <span class="role-chip" id="role"></span></div>
+        <button class="btn ghost hidden" id="btn-import2">Import companies</button>
         <button class="btn ghost" id="btn-export">Export CSV</button>
         <button class="btn ghost hidden" id="btn-access">Access</button>
         <button class="btn link" id="btn-logout">Sign out</button>
@@ -177,6 +179,52 @@
 
 <!-- Access manager (admins) -->
 <!-- Log a call -->
+<div id="import" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="im-title">
+  <div class="modal-card im-card">
+    <div class="drawer-head"><h2 id="im-title">Import companies</h2><button class="btn link" id="im-close" aria-label="Close">✕</button></div>
+    <div id="im-pick" class="lc-body">
+      <label class="im-drop" id="im-drop">
+        <input id="im-file" type="file" accept=".csv,.tsv,.txt,.xlsx,.json,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+        <span class="im-icon">📄</span>
+        <b>Choose a file or drop it here</b>
+        <span class="muted small">CSV, Excel (.xlsx), TSV or JSON. The file is read in your browser; only the rows you import are saved.</span>
+      </label>
+      <details class="im-paste"><summary>Or paste rows copied from Excel or Google Sheets</summary>
+        <textarea id="im-text" rows="6" placeholder="Copy the cells including the header row, then paste here"></textarea>
+        <button class="btn ghost" type="button" id="im-use-text">Use pasted rows</button>
+      </details>
+      <p class="muted small">First row must be the column names. Need a starting point? <button class="btn link" type="button" id="im-template">Download a template</button></p>
+    </div>
+    <div id="im-map" class="lc-body hidden">
+      <div class="im-file-row"><b id="im-fname"></b><select id="im-sheet" class="hidden" aria-label="Sheet"></select></div>
+      <h4 class="im-h">1. Match the columns</h4>
+      <div class="im-table-wrap"><table class="im-table"><thead><tr><th>Column in your file</th><th>Example</th><th>Goes into</th></tr></thead><tbody id="im-cols"></tbody></table></div>
+      <h4 class="im-h">2. Companies already in the tracker</h4>
+      <p class="muted small">Matched by tracker #, phone, email or company name.</p>
+      <div class="im-radios" id="im-dup">
+        <label><input type="radio" name="im-dup" value="fill" checked> Fill in only their empty fields</label>
+        <label><input type="radio" name="im-dup" value="overwrite"> Overwrite with the file’s values</label>
+        <label><input type="radio" name="im-dup" value="skip"> Skip them</label>
+      </div>
+      <h4 class="im-h">3. For new companies, when the file doesn’t say</h4>
+      <div class="lc-grid">
+        <label>Stage<select id="im-status"></select></label>
+        <label>Priority<select id="im-priority"></select></label>
+        <label>How we found them<input id="im-source" list="im-sources"></label>
+        <label>Assigned to<select id="im-owner"></select></label>
+        <label class="wide im-check"><input type="checkbox" id="im-research"> Look up websites for new companies after import (up to 20)</label>
+      </div>
+      <h4 class="im-h">4. Check</h4>
+      <div id="im-summary" class="im-summary"></div>
+      <div class="im-table-wrap"><table class="im-table" id="im-preview"></table></div>
+      <div class="lc-actions">
+        <button class="btn link" type="button" id="im-back">← Choose another file</button>
+        <button class="btn primary" type="button" id="im-go">Import</button>
+      </div>
+    </div>
+    <datalist id="im-sources"></datalist>
+  </div>
+</div>
 <div id="logcall" class="modal hidden" role="dialog" aria-modal="true">
   <div class="modal-card lc-card">
     <div class="drawer-head"><h2 id="lc-title">Log a call</h2><button class="btn link" id="lc-close" aria-label="Close">✕</button></div>

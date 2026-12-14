@@ -32,3 +32,16 @@ The database enforces these rules itself, so they can't be skipped from the brow
 Preview with sample data and no login: `?demo` (admin), `?demo=editor` or `?demo=viewer`.
 
 Supabase's free email sender only allows a few login emails per hour. For more, add an SMTP sender under Authentication → SMTP Settings.
+
+## Adding new data (Import)
+
+Editors and admins: **📥 Import** in the top bar (or ⋯ → Import companies).
+
+* **Formats:** CSV, Excel `.xlsx` (pick the sheet), TSV/TXT, JSON (a list of objects), or rows pasted from Excel / Google Sheets.
+  Old `.xls`: save it as `.xlsx` or `.csv` first.
+* **Columns are matched automatically** (e.g. "Firm Name" → Company, "Mobile No" → Phone, "Remarks" → notes); change any match before importing.
+  A file exported from the tracker (Export CSV) imports back as is, matched by its `#` column.
+* **Duplicates:** rows that match a company already in the tracker (by #, phone, email or company name) can fill only empty fields,
+  overwrite, or be skipped. Repeated rows within the file are imported once.
+* **Dates** can be `15/12/2026`, `15-12-2026 4:30 pm`, `2026-12-15` or Excel dates. Stages and priorities must match the tracker's lists; anything else is left blank and counted in the check step.
+* The file is read in the browser. Only the rows you confirm are saved, and everyone sees them live.

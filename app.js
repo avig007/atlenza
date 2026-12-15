@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=21';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=22';
 
 /* ================= constants ================= */
 const STAGES = [
@@ -153,7 +153,7 @@ function demoApi() {
     mk({ priority: 'HOT: live bids this week', name: 'Ravi Menon', company: 'Coastline Builders', sector: 'Civil & roads', owner: 'caller@example.com', location: 'Kochi, Kerala', phone: '+91 90000 00002', status: 'No answer', follow_up_at: new Date(now - day).toISOString(), next_step: 'Try again after lunch', tender_to_mention: 'Harbour road resurfacing, ₹2.4 Cr.' }),
     mk({ priority: 'Saw plans page', name: 'Meera Joshi', company: 'Joshi Electricals', sector: 'Electrical, telecom & solar', owner: 'demo@example.com', location: 'Pune, Maharashtra', phone: '+91 90000 00003', status: 'Call back', follow_up_at: new Date(now + 3e6).toISOString(), next_step: 'Call at 6 pm' }),
     mk({ priority: 'Saw plans page', name: 'Imran Shaikh', company: 'Shaikh Traders', sector: 'Supply & trading', owner: 'demo@example.com', location: 'Surat, Gujarat', status: 'Interested' }),
-    mk({ priority: 'Good fit', name: 'Kiran Rao', company: 'Rao Telecom Works', sector: 'Electrical, telecom & solar', owner: 'caller@example.com', location: 'Jaipur, Rajasthan', status: 'Demo done', next_step: 'Follow up Friday', follow_up_at: new Date(now + 2 * day).toISOString() }),
+    mk({ priority: 'Good fit', name: 'Kiran Rao', company: 'Rao Telecom Works', sector: 'Electrical, telecom & solar', owner: 'caller@example.com', location: 'Jaipur, Rajasthan', status: 'Demo done', next_step: 'Follow up Friday', follow_up_at: new Date(now + 2 * day).toISOString() , demo_summary: { at: new Date(Date.now() - 864e5).toISOString(), by: 'demo@example.com', attendees: 'Kiran (owner)', shown: ['Company profile', 'Tender matches', 'Eligibility and AI analyses', 'Competitor bids', 'Plans and pricing'], reaction: 'Interested', summary: 'Liked the morning matches and fit check. Wants to see prices that won BSNL tenders before deciding.', questions: 'Can two people use one account?', objections: 'Max feels high for our size.', plan: 'Max', price: '₹14,999 a year', next_step: 'Send the two-page plan comparison', follow_up_at: null }}),
     mk({ priority: 'Good fit', name: 'Sunita Das', company: 'Eastern Survey Co.', sector: 'Consultancy & DPR', owner: 'demo@example.com', location: 'Bhubaneswar, Odisha', status: 'Won' }),
     mk({ priority: 'Good fit', name: 'Vikram Patel', company: 'Patel Fabrication', sector: 'Equipment & manufacturing', owner: 'caller@example.com', location: 'Vadodara, Gujarat', status: 'Not interested' }),
     mk({ priority: 'Good fit', name: 'Neel Kapoor', company: 'Kapoor Landscapes', sector: 'Media, design & signage', location: 'Bengaluru, Karnataka', tender_to_mention: 'Lakefront landscaping DPR, closes 20 Dec.' }),
@@ -854,6 +854,64 @@ function pitchHtml(l) {
     ${offerHtml(l, rest)}`;
 }
 
+
+/* ---- demo summary (after the demo) ---- */
+const DS_REACTIONS = [
+  { k: 'Very interested', c: 'prio-fit' }, { k: 'Interested', c: 'prio-fit' },
+  { k: 'Needs time', c: 'prio-plans' }, { k: 'Not interested', c: 'prio-hot' },
+];
+const DS_SHOWN = ['Company profile', 'Tender searches', 'Tender matches', 'Eligibility and AI analyses', 'AI chat and features',
+  'Document preparation (TenderDesk)', 'Competitor bids', 'Bidding ranges', 'Plans and pricing'];
+function demoSummaryHtml(l) {
+  const d = l.demo_summary || null;
+  if (canEdit() && state.dsEdit === l.id) {
+    const at = d?.at || l.demo_at || new Date().toISOString();
+    const by = d?.by || l.demo_by || state.me?.email || '';
+    const stage = l.status && ['Won', 'Demo done', 'Not interested'].includes(l.status) ? l.status : 'Demo done';
+    return `<form class="dcard ds-form" id="ds-form">
+      <div class="dhead"><h4>📝 Demo summary</h4><span class="muted small">Saving also adds the demo to their history${d ? '' : ' and moves the stage'}</span></div>
+      <div class="lc-grid">
+        <label>When was the demo<input id="ds-at" type="datetime-local" value="${esc(toLocalInput(at))}"></label>
+        <label>Given by<select id="ds-by"><option value="">Not set</option>${owners().map((o) => `<option ${o === by ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>
+        <label class="wide">Who attended from their side<input id="ds-attendees" value="${esc(d?.attendees || '')}" placeholder="e.g. Salim (owner), Priya (bids)"></label>
+      </div>
+      <div class="ds-lab">What we showed</div>
+      <div class="ds-shown">${DS_SHOWN.map((x) => `<label class="ds-tick"><input type="checkbox" name="ds-shown" value="${esc(x)}" ${d?.shown?.includes(x) ? 'checked' : ''}> ${esc(x)}</label>`).join('')}</div>
+      <div class="ds-lab">How it went</div>
+      <div class="ds-react">${DS_REACTIONS.map((r) => `<label class="ds-pill"><input type="radio" name="ds-reaction" value="${r.k}" ${(d?.reaction || 'Interested') === r.k ? 'checked' : ''}><span>${r.k}</span></label>`).join('')}</div>
+      <div class="lc-grid">
+        <label class="wide">What happened *<textarea id="ds-summary" rows="3" required placeholder="The main takeaways: what landed, what didn’t, what they want">${esc(d?.summary || '')}</textarea></label>
+        <label>Their questions<textarea id="ds-questions" rows="2" placeholder="Questions they asked">${esc(d?.questions || '')}</textarea></label>
+        <label>Objections (their words)<textarea id="ds-objections" rows="2" placeholder="e.g. Price is high for us">${esc(d?.objections || '')}</textarea></label>
+        <label>Plan discussed<select id="ds-plan">${['Not discussed', 'Plus', 'Max', 'Custom'].map((x) => `<option ${x === (d?.plan || 'Not discussed') ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+        <label>Price quoted<input id="ds-price" value="${esc(d?.price || '')}" placeholder="e.g. ₹14,999 a year"></label>
+        <label>Next step<input id="ds-next" value="${esc(d?.next_step || '')}" placeholder="e.g. Send proposal, call Friday"></label>
+        <label>Next follow-up<input id="ds-follow" type="datetime-local" value="${esc(toLocalInput(d?.follow_up_at))}"></label>
+        <label>Move stage to<select id="ds-stage">${STAGES.map((x) => `<option ${x.k === stage ? 'selected' : ''}>${esc(x.k)}</option>`).join('')}</select></label>
+      </div>
+      <div class="lc-actions"><button class="btn link" type="button" id="ds-cancel">Cancel</button><button class="btn primary" type="submit">Save demo summary</button></div>
+    </form>`;
+  }
+  if (!d) {
+    return `<div class="dcard ds-empty"><div class="dhead"><h4>📝 Demo summary</h4></div>
+      <p class="muted small">No summary yet. After the demo, record how it went, what they asked and what happens next.</p>
+      ${canEdit() ? '<button type="button" class="btn primary" id="ds-add">＋ Add demo summary</button>' : ''}</div>`;
+  }
+  const react = DS_REACTIONS.find((r) => r.k === d.reaction);
+  const block = (k, v) => blank(v) ? '' : `<div class="ds-block"><span class="k">${esc(k)}</span><p>${esc(v)}</p></div>`;
+  return `<div class="dcard ds-card">
+    <div class="dhead"><h4>📝 Demo summary</h4>${canEdit() ? '<button type="button" class="btn ghost small" id="ds-add">Edit</button>' : ''}</div>
+    <div class="ds-meta">
+      ${d.at ? `<span>🖥️ ${esc(fmtDate(d.at, true))}</span>` : ''}${d.by ? `<span>by ${esc(shortEmail(d.by))}</span>` : ''}
+      ${react ? `<span class="chip ${react.c}">${esc(react.k)}</span>` : ''}
+      ${d.plan && d.plan !== 'Not discussed' ? `<span class="chip prio-plans">Plan: ${esc(d.plan)}${d.price ? ' · ' + esc(d.price) : ''}</span>` : ''}
+    </div>
+    ${block('What happened', d.summary)}
+    ${d.shown?.length ? `<div class="ds-block"><span class="k">What we showed</span><div class="kw">${d.shown.map((x) => `<span class="chip prio-other">${esc(x)}</span>`).join('')}</div></div>` : ''}
+    <div class="ds-two">${block('Who attended', d.attendees)}${block('Their questions', d.questions)}${block('Objections', d.objections)}${block('Next step', [d.next_step, d.follow_up_at && 'follow up ' + fmtDate(d.follow_up_at, true)].filter(Boolean).join(' · '))}</div>
+  </div>`;
+}
+
 function demoHtml(l) {
   const items = l._demo, done = items.filter((x) => x.done).length;
   const head = canEdit()
@@ -882,7 +940,7 @@ function demoHtml(l) {
     </form>
     <div class="row" style="margin-top:6px"><button class="btn ghost" type="button" id="demo-suggest">✨ Fill from their tenders and pitch</button>
       <span class="muted small">Adds their tenders, matching Atlenza features and their services. You can remove anything.</span></div>` : '';
-  return `<div class="demo-top">${head}</div>${pitchHtml(l)}<div class="dcard"><div class="dhead"><h4>✅ Demo checklist</h4></div>
+  return `<div class="demo-top">${head}</div>${demoSummaryHtml(l)}${pitchHtml(l)}<div class="dcard"><div class="dhead"><h4>✅ Demo checklist</h4></div>
     ${items.length ? `<div class="progress"><span style="width:${(done / items.length) * 100}%"></span></div><p class="muted small">${done} of ${items.length} points covered</p>` : ''}
     ${groups}${add}</div>`;
 }
@@ -948,6 +1006,7 @@ function trackerHtml(l) {
     </div>
     ${!blank(l.next_step) ? `<div class="tnext"><span class="k">Next step</span>${esc(l.next_step)}</div>` : ''}
     ${last?.summary ? `<div class="tnext"><span class="k">Last time</span>${esc(last.summary)}</div>` : ''}
+    ${l.demo_summary?.summary ? `<div class="tnext"><span class="k">Demo summary</span>${l.demo_summary.reaction ? `<span class="chip ${(DS_REACTIONS.find((r) => r.k === l.demo_summary.reaction) || {}).c || 'prio-other'}">${esc(l.demo_summary.reaction)}</span> ` : ''}${esc(l.demo_summary.summary)} <button type="button" class="btn link small" data-tab="demo">Open</button></div>` : ''}
   </div>`;
 }
 function detailsHtml(l) {
@@ -1099,6 +1158,8 @@ $('#btn-add').onclick = () => openDrawer(null);
 $('#d-view').addEventListener('click', async (e) => {
   if (e.target.closest('#do-research')) { runResearch(state.editing); return; }
   if (e.target.closest('#t-logcall')) { const l = state.editing; openLogCall(); lcPick(l); return; }
+  if (e.target.closest('#ds-add')) { state.dsEdit = state.editing.id; state.tab = 'demo'; paintDrawer(); keepTabsInView(); $('#ds-form')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+  if (e.target.closest('#ds-cancel')) { state.dsEdit = null; paintDrawer(); return; }
   const cp = e.target.closest('[data-copy]');
   if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copy); toast(`Copied "${cp.dataset.copy}". Paste it into Atlenza.`); } catch (err) { toast(cp.dataset.copy); } return; }
   const tb = e.target.closest('[data-tab]');
@@ -1138,6 +1199,40 @@ $('#d-view').addEventListener('submit', async (e) => {
       closes_on: $('#da-closes').value || null, notes: $('#da-notes').value.trim() || null, position: state.editing._demo.length + 1 };
     if (!row.title) return;
     try { await api.addDemoItems([row]); const kind = row.kind; await refreshAndRepaint(state.editing.id); $('#da-kind').value = kind; $('#da-title').focus(); } catch (err) { toast(err.message, 5000); }
+    return;
+  }
+  if (e.target.id === 'ds-form') {
+    e.preventDefault();
+    const l = state.editing, old = l.demo_summary, at = $('#ds-at').value, fu = $('#ds-follow').value;
+    const d = {
+      at: at ? new Date(at).toISOString() : new Date().toISOString(),
+      by: $('#ds-by').value || null,
+      attendees: $('#ds-attendees').value.trim() || null,
+      shown: [...document.querySelectorAll('input[name="ds-shown"]:checked')].map((x) => x.value),
+      reaction: document.querySelector('input[name="ds-reaction"]:checked')?.value || null,
+      summary: $('#ds-summary').value.trim(),
+      questions: $('#ds-questions').value.trim() || null,
+      objections: $('#ds-objections').value.trim() || null,
+      plan: $('#ds-plan').value,
+      price: $('#ds-price').value.trim() || null,
+      next_step: $('#ds-next').value.trim() || null,
+      follow_up_at: fu ? new Date(fu).toISOString() : null,
+      updated_at: new Date().toISOString(),
+    };
+    if (!d.summary) return toast('Add a line about what happened.');
+    const stage = $('#ds-stage').value;
+    const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true;
+    try {
+      await api.saveLead({ id: l.id, demo_summary: d, demo_at: d.at, demo_by: d.by || l.demo_by || null });
+      if (!old) {
+        await api.addInteraction({ lead_id: l.id, channel: 'Demo', happened_at: d.at, outcome: stage,
+          summary: [d.reaction && `${d.reaction}.`, d.summary, d.plan !== 'Not discussed' && `Plan discussed: ${d.plan}${d.price ? ` (${d.price})` : ''}.`].filter(Boolean).join(' '),
+          objection: d.objections, next_step: d.next_step, follow_up_at: d.follow_up_at });
+      } else {
+        await api.saveLead({ id: l.id, status: stage, next_step: d.next_step || l.next_step || null, follow_up_at: d.follow_up_at });
+      }
+      state.dsEdit = null; await refreshAndRepaint(l.id); toast('Demo summary saved');
+    } catch (err) { toast('Could not save: ' + err.message, 5000); btn.disabled = false; }
     return;
   }
   if (e.target.id === 'demo-head') {
@@ -1691,8 +1786,9 @@ $('#btn-export').onclick = () => {
     download(`atlenza-interactions-${date}.csv`, [['When', 'Company', 'Contact', 'Channel', 'Outcome', 'What happened', 'Objection', 'Next step', 'Follow-up', 'By'],
       ...state.interactions.filter((x) => ids.has(x.lead_id)).map((x) => { const l = leadById(x.lead_id) || {}; return [fmtDate(x.happened_at, true), l.company, l.name, x.channel, x.outcome, x.summary, x.objection, x.next_step, x.follow_up_at && fmtDate(x.follow_up_at, true), x.by_email]; })]);
   } else {
-    download(`atlenza-companies-${date}.csv`, [['#', ...FIELDS.map((f) => f.l), 'State', 'Last contact', 'Interactions'],
-      ...rows.map((l) => [l.id, ...FIELDS.map((f) => l[f.k]), l._state, l._last && fmtDate(l._last, true), l._touches])]);
+    const ds = (d) => d ? [d.at && fmtDate(d.at, true), d.reaction, d.summary, d.plan !== 'Not discussed' && d.plan, d.price, d.objections, d.next_step].filter(Boolean).join(' | ') : '';
+    download(`atlenza-companies-${date}.csv`, [['#', ...FIELDS.map((f) => f.l), 'State', 'Last contact', 'Interactions', 'Demo summary'],
+      ...rows.map((l) => [l.id, ...FIELDS.map((f) => l[f.k]), l._state, l._last && fmtDate(l._last, true), l._touches, ds(l.demo_summary)])]);
   }
 };
 

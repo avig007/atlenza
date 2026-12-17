@@ -758,3 +758,7 @@ body.noscroll{overflow:hidden}
 @media (max-width:760px){ .ds-two{grid-template-columns:1fr} }
 .tnext .chip{align-self:flex-start}
 .tnext .btn.link{align-self:flex-start;padding-left:0}
+.a-linkbox{display:flex!important;flex-direction:column;gap:8px;padding:12px!important;border:1px dashed var(--accent)!important;border-radius:12px;background:var(--accent-soft)}
+.a-linkbox input{width:100%;font-size:13px;font-family:ui-monospace,monospace}
+.a-linkbox .row{display:flex;gap:8px;flex-wrap:wrap}
+#a-list li .btn.small{white-space:nowrap}

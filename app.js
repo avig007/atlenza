@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=22';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=23';
 
 /* ================= constants ================= */
 const STAGES = [
@@ -210,6 +210,7 @@ function demoApi() {
     },
     async deleteInteraction(xid) { const i = interactions.findIndex((x) => x.id === xid); if (i >= 0) interactions.splice(i, 1); },
     async listDemoItems() { return structuredClone(demoItems); },
+    async loginLink(email) { return { token_hash: 'sample-' + btoa(email).slice(0, 12), type: 'magiclink' }; },
     async research(lid) {
       const l = leads.find((x) => x.id === lid); l.research_status = 'running';
       await new Promise((r) => setTimeout(r, 1200));
@@ -273,6 +274,11 @@ async function supaApi() {
     async addDemoItems(rows) { ok(await sb.from('demo_items').insert(rows)); },
     async updateDemoItem(id, patch) { ok(await sb.from('demo_items').update(patch).eq('id', id)); },
     async deleteDemoItem(id) { ok(await sb.from('demo_items').delete().eq('id', id)); },
+    async loginLink(email) {
+      const { data, error } = await sb.functions.invoke('login-link', { body: { email } });
+      if (error) { let b = null; try { b = await error.context?.json(); } catch (e) {} throw new Error(b?.error || error.message); }
+      return data;
+    },
     async research(lead_id) {
       const { data, error } = await sb.functions.invoke('research-company', { body: { lead_id } });
       if (error) {
@@ -314,7 +320,7 @@ async function boot() {
   // Email security scanners open links before the person does. The email link only carries a
   // token here; it is used when a person taps "Open the GTM Tracker", which scanners don't do.
   const qs = new URLSearchParams(location.search);
-  if (qs.get('token_hash')) return showConfirm(qs.get('token_hash'));
+  if (qs.get('token_hash')) return showConfirm(qs.get('token_hash'), qs.get('type'));
   const hs = new URLSearchParams(location.hash.slice(1));
   if (hs.get('error_code') || hs.get('error')) {
     history.replaceState(null, '', location.pathname);
@@ -326,12 +332,13 @@ async function boot() {
   }
   route();
 }
-function showConfirm(tokenHash) {
+function showConfirm(tokenHash, linkType) {
+  const vtype = ['magiclink', 'email', 'signup', 'invite'].includes(linkType) ? linkType : 'email';
   show('#login');
   $('#login-form').classList.add('hidden'); $('#sent-box').classList.add('hidden'); $('#confirm-box').classList.remove('hidden');
   $('#confirm-go').onclick = async () => {
     const b = $('#confirm-go'); b.disabled = true; b.textContent = 'Opening…'; msg('');
-    const { error } = await api.sb.auth.verifyOtp({ token_hash: tokenHash, type: 'email' });
+    const { error } = await api.sb.auth.verifyOtp({ token_hash: tokenHash, type: vtype });
     history.replaceState(null, '', location.pathname);
     $('#confirm-box').classList.add('hidden'); $('#login-form').classList.remove('hidden');
     b.disabled = false; b.textContent = 'Open the GTM Tracker';
@@ -364,13 +371,23 @@ async function sendLink(email) {
   const { error } = await api.sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
   if (error) {
     if (/database error|not approved|signups not allowed/i.test(error.message)) return msg("This email doesn't have access. Ask the admin to add you.", 'err'), false;
+    const wait = (error.message.match(/after (\d+) seconds?/i) || [])[1];
+    if (wait) { loginCooldown(+wait + 1); return msg(`A link was just sent to this email. Check your inbox (and spam). You can ask for another in ${+wait + 1} seconds.`, 'err'), false; }
     if (/rate limit|too many|security purposes/i.test(error.message)) {
-      return msg('Too many login emails were sent in the last hour. If a link already reached your inbox, tap it. Otherwise please try again in about an hour.', 'err'), false;
+      loginCooldown(60);
+      return msg('Our email service has hit its hourly limit. If a link already reached your inbox, tap it. Otherwise ask an admin for a login link (Access → 🔗 Login link) or try again in about an hour.', 'err'), false;
     }
     return msg(error.message, 'err'), false;
   }
   msg('');
   return true;
+}
+let loginCoolTimer = null;
+function loginCooldown(sec) {
+  const b = $('#login-form button[type=submit]'), until = Date.now() + sec * 1000, label = 'Send login link';
+  clearInterval(loginCoolTimer);
+  const upd = () => { const left = Math.ceil((until - Date.now()) / 1000); b.disabled = left > 0; b.textContent = left > 0 ? `${label} (${left}s)` : label; if (left <= 0) clearInterval(loginCoolTimer); };
+  upd(); loginCoolTimer = setInterval(upd, 1000);
 }
 function showSent(email) {
   $('#sent-to').textContent = email;
@@ -386,9 +403,11 @@ function tickResend() {
 $('#login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const email = $('#login-email').value.trim().toLowerCase();
-  const btn = e.submitter; btn.disabled = true;
+  const btn = $('#login-form button[type=submit]');
+  if (btn.disabled) return;
+  btn.disabled = true;
   const ok = await sendLink(email);
-  btn.disabled = false;
+  if (!loginCoolTimer || btn.textContent === 'Send login link') btn.disabled = false;
   if (ok) showSent(email);
 });
 $('#resend').onclick = async () => { const email = $('#sent-to').textContent; if (await sendLink(email)) { resendAt = Date.now() + 60000; tickResend(); msg('Sent again.', 'ok'); } };
@@ -1804,9 +1823,24 @@ async function renderAccess() {
       const me = a.email === state.me.email;
       return `<li><span>${esc(a.email)}${me ? ' <span class="muted small">(you)</span>' : ''}</span>
         <select data-role="${esc(a.email)}" ${me ? 'disabled' : ''}>${Object.entries(ROLE_LABEL).map(([v, t]) => `<option value="${v}" ${a.role === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
-        ${me ? '' : `<button class="btn link" data-remove="${esc(a.email)}">Remove</button>`}</li>`;
+        ${me ? '' : `<button class="btn ghost small" data-link="${esc(a.email)}" title="Make a one-time login link to share on WhatsApp">🔗 Login link</button><button class="btn link" data-remove="${esc(a.email)}">Remove</button>`}</li>`;
     }).join('');
   } catch (e) { ul.innerHTML = `<li class="muted">${esc(e.message)}</li>`; }
+}
+async function makeLoginLink(email, btn) {
+  btn.disabled = true; const t = btn.textContent; btn.textContent = 'Making…';
+  try {
+    const r = await api.loginLink(email);
+    const link = `${location.origin}${location.pathname}?token_hash=${encodeURIComponent(r.token_hash)}&type=${encodeURIComponent(r.type)}`;
+    const text = `Your login link for Atlenza GTM Tracker (works once, valid for about an hour): ${link}`;
+    $('#a-linkbox')?.remove();
+    btn.closest('li').insertAdjacentHTML('afterend', `<li id="a-linkbox" class="a-linkbox">
+      <div class="muted small">One-time login link for <b>${esc(email)}</b>. It works once and expires in about an hour. Share it only with them.</div>
+      <input readonly value="${esc(link)}" onclick="this.select()">
+      <div class="row"><button class="btn primary small" data-copylink="${esc(link)}">Copy link</button>
+      <a class="btn ghost small" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">💬 Send on WhatsApp</a></div></li>`);
+  } catch (err) { toast('Could not make a link: ' + err.message, 6000); }
+  btn.disabled = false; btn.textContent = t;
 }
 $('#a-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -1815,6 +1849,10 @@ $('#a-form').addEventListener('submit', async (e) => {
   catch (err) { toast('Could not add: ' + err.message, 5000); }
 });
 $('#a-list').addEventListener('click', async (e) => {
+  const lk = e.target.closest('[data-link]');
+  if (lk) { makeLoginLink(lk.dataset.link, lk); return; }
+  const cl = e.target.closest('[data-copylink]');
+  if (cl) { try { await navigator.clipboard.writeText(cl.dataset.copylink); toast('Link copied. Send it to them on WhatsApp.'); } catch (err) { $('#a-linkbox input')?.select(); toast('Select the link and copy it.'); } return; }
   const rm = e.target.closest('[data-remove]');
   if (rm && confirm(`Remove ${rm.dataset.remove}? They won't be able to open the dashboard.`)) {
     try { await api.removeAccess(rm.dataset.remove); renderAccess(); toast('Access removed'); } catch (err) { toast(err.message, 5000); }
